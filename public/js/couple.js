@@ -64,7 +64,7 @@ load();
 // The table card: the couple styles the QR code, sees it live, and downloads or prints it.
 function tableCard(event, link) {
   const saved = (() => { try { return JSON.parse(localStorage.getItem(`qr:${slug}`)) || {}; } catch { return {}; } })();
-  const style = { dots: 'round', shape: 'circle', fill: 'full', initials: event.monogram, ink: INKS[0][0], ...saved, names: [event.nameA, event.nameB] };
+  const style = { dots: 'round', shape: 'circle', fill: 'full', initials: event.monogram, ink: INKS[0][0], ...saved, names: [event.nameA, `& ${event.nameB}`] };
   const code = h('div', { class: 'qr' });
   const draw = () => {
     code.replaceChildren(qrSvg(link, style));
@@ -92,7 +92,7 @@ function tableCard(event, link) {
   Promise.all([document.fonts.load('10px Gloock'), document.fonts.load('italic 10px Newsreader')]).then(draw, draw);
   return h('aside', { class: 'designer' },
     h('div', { class: 'card' },
-      h('span', { class: 'display' }, h('span', { class: 'line' }, event.nameA), h('span', { class: 'and' }, '&'), h('span', { class: 'line' }, event.nameB)),
+      h('span', { class: 'display' }, h('span', { class: 'line' }, event.nameA), h('span', { class: 'and' }, h('span', { class: 'amp' }, '&'), ` ${event.nameB}`)),
       code,
       h('span', {}, `Scan for your camera. ${event.frames} frames.`)),
     h('div', { class: 'picks' },
