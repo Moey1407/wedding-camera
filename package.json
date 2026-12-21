@@ -1,0 +1,18 @@
+{
+  "name": "wedcam",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@fontsource/gloock": "^5.3.1",
+    "@fontsource/newsreader": "^5.3.1",
+    "vitest": "^3.2.7",
+    "wrangler": "^4.176.0"
+  }
+}

@@ -1,0 +1,30 @@
+// Edge cases: wrong couple key, a hostile name, shooting with no signal, and the 27-frame limit in the browser.
+const { chromium } = require('/home/claude/.npm-global/lib/node_modules/@playwright/mcp/node_modules/playwright');
+const BASE = 'http://127.0.0.1:8788', E = '/e/naadira-muhammed';
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const ctx = await b.newContext({ viewport: { width: 360, height: 700 }, permissions: ['camera'] });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => { errs.push('DIALOG ' + d.message()); d.dismiss(); });
+  await p.goto(BASE + E + '/couple#wrong-key'); await p.waitForSelector('h1'); console.log('wrong key:', await p.textContent('h1'));
+  await p.goto(BASE + E); await p.fill('#name', '<img src=x onerror=alert(1)>'); await p.click('button[type=submit]');
+  await p.waitForFunction(() => document.querySelector('video')?.videoWidth > 0);
+  const box = await (await p.$('.shutter')).boundingBox();
+  const press = async () => { await p.mouse.move(box.x + 40, box.y + 40); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(220); };
+  await ctx.setOffline(true);
+  for (let i = 0; i < 4; i++) await press();
+  console.log('offline:', await p.textContent('.pending'), '| counter', await p.textContent('.drum span'));
+  await p.reload().catch(() => {});
+  await ctx.setOffline(false);
+  await p.reload(); await p.waitForSelector('.shutter'); await p.waitForTimeout(400);
+  await p.waitForFunction(() => document.querySelector('.pending').textContent === '', null, { timeout: 20000 });
+  console.log('back online, counter', await p.textContent('.drum span'));
+  await p.waitForFunction(() => document.querySelector('video')?.videoWidth > 0);
+  for (let i = 0; i < 25; i++) await press();
+  await p.waitForTimeout(2500);
+  console.log('after the roll:', (await p.textContent('main')).replace(/\s+/g, ' ').slice(0, 120));
+  const st = await (await p.request.get(BASE + '/api/e/naadira-muhammed')).json();
+  console.log('server me:', JSON.stringify(st.me));
+  console.log('errors:', JSON.stringify(errs));
+  await b.close();
+})().catch(e => { console.error(e); process.exit(1); });

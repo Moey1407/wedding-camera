@@ -1,0 +1,29 @@
+// One place for every call to the server.
+export const slug = location.pathname.split('/')[2] || '';
+const base = `/api/e/${encodeURIComponent(slug)}`;
+
+async function call(path, opts = {}) {
+  const res = await fetch(base + path, { credentials: 'same-origin', ...opts });
+  const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
+  if (!res.ok || !data) throw Object.assign(new Error(data?.error || `error ${res.status}`), { status: res.ok ? 404 : res.status });
+  return data;
+}
+const send = (method, path, body, headers = {}) =>
+  call(path, { method, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+
+export const api = {
+  state: () => call(''),
+  join: name => send('POST', '/join', { name }),
+  roll: () => call('/roll'),
+  circle: ids => send('PUT', '/circles', { ids }),
+  album: q => call(`/album?q=${encodeURIComponent(q || '')}`),
+  photoUrl: id => `${base}/photo/${encodeURIComponent(id)}`,
+  upload: (blob, clientId) => fetch(`${base}/photos`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-client-id': clientId }, body: blob }),
+  admin: key => ({
+    get: () => call('/admin/settings', { headers: { 'x-admin-key': key } }),
+    save: body => send('PUT', '/admin/settings', body, { 'x-admin-key': key }),
+    album: () => call('/album', { headers: { 'x-admin-key': key } }),
+    remove: id => call(`/admin/photos/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'x-admin-key': key } }),
+    photo: async id => URL.createObjectURL(await (await fetch(`${base}/photo/${encodeURIComponent(id)}`, { headers: { 'x-admin-key': key } })).blob())
+  })
+};

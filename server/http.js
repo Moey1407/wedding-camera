@@ -1,0 +1,70 @@
+// Small helpers shared by every API route.
+import { EVENT_ID } from './rules.js';
+
+export const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+
+export const fail = (status, message) => json({ error: message }, status);
+
+/** 128 random bits as url-safe text (never Math.random for ids or secrets). */
+export function randomId(bytes = 16) {
+  const b = crypto.getRandomValues(new Uint8Array(bytes));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export async function sha256(text) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+/** Compare two equal-length hex strings without leaking where they differ. */
+export function sameHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export const cookieName = eventId => `g_${eventId.replace(/-/g, '_')}`;
+
+export function readCookie(request, name) {
+  const header = request.headers.get('cookie') || '';
+  for (const part of header.split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return decodeURIComponent(v.join('='));
+  }
+  return null;
+}
+
+export function guestCookie(eventId, guestId, secure) {
+  const parts = [`${cookieName(eventId)}=${guestId}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${60 * 60 * 24 * 365}`];
+  if (secure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+/**
+ * Load the event and work out who is asking: the couple (admin key), a guest (cookie) or a visitor.
+ * Returns a Response on failure so routes can return it directly.
+ */
+export async function context({ request, env, params }) {
+  const eventId = params.event;
+  if (!EVENT_ID.test(eventId || '')) return { error: fail(404, 'no such wedding') };
+  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?').bind(eventId).first();
+  if (!event) return { error: fail(404, 'no such wedding') };
+
+  const key = request.headers.get('x-admin-key');
+  if (key && sameHex(await sha256(key), event.admin_hash)) return { event, role: 'admin', guest: null };
+
+  const gid = readCookie(request, cookieName(eventId));
+  const guest = gid ? await env.DB.prepare('SELECT * FROM guests WHERE id = ? AND event_id = ?').bind(gid, eventId).first() : null;
+  return { event, role: guest ? 'guest' : 'visitor', guest };
+}
+
+/** What the phone is allowed to know about the wedding. Never the admin hash. */
+export function publicEvent(e) {
+  return {
+    id: e.id, nameA: e.name_a, nameB: e.name_b, monogram: e.monogram, developAt: e.develop_at,
+    developMode: e.develop_mode, filmLook: !!e.film_look, dateStamp: !!e.date_stamp,
+    album: e.album, ownRoll: e.own_roll, frames: e.frames
+  };
+}

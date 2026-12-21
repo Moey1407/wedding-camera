@@ -1,0 +1,43 @@
+import { describe, it, expect } from 'vitest';
+import { isDeveloped, canSeeOwnRoll, canSeeAlbum, canSeePhoto, checkCircles, cleanName, looksLikeJpeg, EVENT_ID } from '../server/rules.js';
+
+const ev = over => ({ develop_mode: 'later', develop_at: '2027-03-14T09:00:00+02:00', album: 'guests', own_roll: 'after', frames: 27, ...over });
+const before = Date.parse('2027-03-13T22:00:00+02:00'), after = Date.parse('2027-03-14T09:00:01+02:00');
+
+describe('developing', () => {
+  it('stays sealed until the develop time', () => { expect(isDeveloped(ev(), before)).toBe(false); expect(isDeveloped(ev(), after)).toBe(true); });
+  it('instant mode is always developed', () => expect(isDeveloped(ev({ develop_mode: 'instant' }), before)).toBe(true));
+  it('own roll during the night only if allowed', () => {
+    expect(canSeeOwnRoll(ev(), before)).toBe(false);
+    expect(canSeeOwnRoll(ev({ own_roll: 'during' }), before)).toBe(true);
+  });
+});
+
+describe('album', () => {
+  it('the couple always see it', () => expect(canSeeAlbum(ev({ album: 'couple' }), 'admin', before)).toBe(true));
+  it('nobody else before developing', () => expect(canSeeAlbum(ev({ album: 'link' }), 'guest', before)).toBe(false));
+  it('only us keeps guests out', () => expect(canSeeAlbum(ev({ album: 'couple' }), 'guest', after)).toBe(false));
+  it('guests mode keeps strangers out', () => { expect(canSeeAlbum(ev(), 'visitor', after)).toBe(false); expect(canSeeAlbum(ev(), 'guest', after)).toBe(true); });
+  it('link mode lets anyone in after developing', () => expect(canSeeAlbum(ev({ album: 'link' }), 'visitor', after)).toBe(true));
+});
+
+describe('photos', () => {
+  const p = { guest_id: 'g1', deleted: 0 };
+  it('owner sees own frame once the roll opens', () => { expect(canSeePhoto(ev(), p, { role: 'guest', guestId: 'g1' }, before)).toBe(false); expect(canSeePhoto(ev(), p, { role: 'guest', guestId: 'g1' }, after)).toBe(true); });
+  it('deleted photos are gone for guests, not the couple', () => { expect(canSeePhoto(ev(), { ...p, deleted: 1 }, { role: 'guest', guestId: 'g1' }, after)).toBe(false); expect(canSeePhoto(ev(), { ...p, deleted: 1 }, { role: 'admin' }, after)).toBe(true); });
+  it('another guest only through the album', () => expect(canSeePhoto(ev({ album: 'couple' }), p, { role: 'guest', guestId: 'g2' }, after)).toBe(false));
+});
+
+describe('circles', () => {
+  it('accepts up to three of your own', () => expect(checkCircles(['a', 'b', 'c'], ['a', 'b', 'c', 'd'])).toBe(null));
+  it('refuses a fourth', () => expect(checkCircles(['a', 'b', 'c', 'd'], ['a', 'b', 'c', 'd'])).toMatch(/at most/));
+  it('duplicates count once', () => expect(checkCircles(['a', 'a', 'a', 'b'], ['a', 'b'])).toBe(null));
+  it('refuses someone else’s frame', () => expect(checkCircles(['x'], ['a'])).toMatch(/own/));
+  it('refuses junk', () => expect(checkCircles('a', ['a'])).toMatch(/list/));
+});
+
+describe('input', () => {
+  it('names are trimmed, single-line and short', () => { expect(cleanName('  Thandi\n\tM ')).toBe('Thandi M'); expect(cleanName('x'.repeat(80))).toHaveLength(40); expect(cleanName('   ')).toBe(null); expect(cleanName(5)).toBe(null); });
+  it('only real jpegs', () => { expect(looksLikeJpeg(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe(true); expect(looksLikeJpeg(new TextEncoder().encode('<svg>'))).toBe(false); });
+  it('event ids are plain slugs', () => { expect(EVENT_ID.test('naadira-muhammed')).toBe(true); expect(EVENT_ID.test('../x')).toBe(false); expect(EVENT_ID.test('A')).toBe(false); });
+});

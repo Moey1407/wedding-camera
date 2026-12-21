@@ -1,0 +1,40 @@
+// Build elements without innerHTML, so guest names and captions can never inject markup.
+export function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === false || v == null) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style') el.style.cssText = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, '');
+    else el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  return el;
+}
+
+export const $ = (sel, root = document) => root.querySelector(sel);
+
+export function mount(view, { dark = false } = {}) {
+  document.body.classList.toggle('dark', dark);
+  const app = document.getElementById('app');
+  app.replaceChildren(view);
+  return view;
+}
+
+/** Times come from the server in UTC; show them in the phone's own time. */
+export function clock(utc) {
+  const d = new Date(utc.replace(' ', 'T') + 'Z');
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+/** "today at 09:00", "tomorrow at 09:00", or "on Sunday 14 March at 09:00", in the phone's own time. */
+export function day(iso, now = new Date()) {
+  const d = new Date(iso), time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5);
+  if (days === 0) return `today at ${time}`;
+  if (days === 1) return `tomorrow at ${time}`;
+  return `on ${d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })} at ${time}`;
+}
+
+export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
