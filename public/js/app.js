@@ -28,8 +28,8 @@ function joinView(event) {
   const reel = h('div', { class: 'reel', 'aria-hidden': 'true' }, h('div', { class: 'reel-run' },
     [0, 1].flatMap(() => Array.from({ length: event.frames }, (_, i) =>
       h('div', { class: 'reel-frame' }, h('b', {}, `${i + 1} ▸ ${i + 1}A`), h('i', {}, `${event.monogram} 400`))))));
-  // a small pressing tucked into the top corner, as if left between the pages
-  const blooms = h('div', { class: 'join-blooms', 'aria-hidden': 'true' }, pressedArt(220, 220, [{ x: 222, y: -6, angle: 122, seed: 11, scale: 1.25 }]));
+  // one sprig pressed flat across the end of the film, like a keepsake left on the strip
+  const sprig = h('div', { class: 'reel-sprig', 'aria-hidden': 'true' }, pressedArt(150, 150, [{ x: 140, y: 140, angle: -128, seed: 4, scale: .95, kinds: ['lavender', 'sprig', 'baby'] }]));
   const form = h('form', { class: 'view join', onsubmit: async e => {
     e.preventDefault(); go.disabled = true;
     try {
@@ -39,12 +39,11 @@ function joinView(event) {
       route();
     } catch (err) { go.disabled = false; form.classList.remove('leave'); msg.textContent = `Couldn’t join: ${err.message}`; }
   } },
-    blooms,
     h('div', { class: 'names' }, h('h1', { class: 'display', 'aria-label': `${event.nameA} and ${event.nameB}` },
       h('span', { class: 'line', 'aria-hidden': 'true' }, letters(event.nameA, 0)),
       h('span', { class: 'and', 'aria-hidden': 'true' }, h('span', { class: 'amp' }, letters('&', event.nameA.length)), ' ', letters(event.nameB, event.nameA.length + 1)))),
     h('p', { class: 'lede rise', style: '--d:900ms' }, `A camera for tonight. ${event.frames} frames, developed ${event.developMode === 'instant' ? 'as you go' : day(event.developAt)}.`),
-    reel,
+    h('div', { class: 'reel-wrap' }, reel, sprig),
     h('div', { class: 'push stack rise', style: '--d:1100ms' }, h('label', {}, name, h('span', { class: 'small' }, 'So you can find your photos later.')), go,
       h('p', { class: 'small', id: 'msg' }, `Your photos go to ${event.nameA} and ${event.nameB}. Ask them to delete any of yours.`)));
   const msg = form.querySelector('#msg');

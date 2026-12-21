@@ -37,14 +37,16 @@ body.dark .notice { background: #34443A; }
 .join { height: 100dvh; min-height: 0; overflow: hidden auto; }
 .join .names { margin-top: clamp(8px, 7vh, 80px); }
 .join { position: relative; }
-.join-blooms { position: absolute; top: 0; right: 0; width: min(54vw, 250px); aspect-ratio: 1; pointer-events: none; animation: rise 1200ms var(--settle) 1400ms both; }
-.join-blooms svg, .sheet-blooms svg { width: 100%; height: 100%; display: block; }
+.sheet-blooms svg, .reel-sprig svg { width: 100%; height: 100%; display: block; }
+/* the film and its sprig: the strip is tilted, so its box keeps room above and below for the tilt */
+.reel-wrap { position: relative; margin: clamp(36px, 7vh, 72px) calc(var(--s5) * -1) clamp(36px, 6vh, 64px); }
+.reel-sprig { position: absolute; right: 2px; top: -64px; width: 132px; height: 132px; pointer-events: none; animation: rise 1100ms var(--settle) 1500ms both; }
 .sheet-blooms { position: absolute; right: -14px; bottom: -22px; width: 120px; height: 120px; pointer-events: none; }
 .join .and { color: #3E5038; }
 .join .field { border-bottom-color: rgba(31, 42, 32, .4); }
 .join .field::placeholder { color: #50604B; }
 .join .small { color: #3E4B3A; }
-.reel { flex: none; margin: auto calc(var(--s7) * -1); padding-block: 0; margin-block: clamp(20px, 6vh, 64px) auto; transform: rotate(-4deg); background: var(--film); box-shadow: 0 14px 26px rgba(31, 42, 32, .28); overflow: hidden; animation: reel-in 1300ms var(--settle) 500ms both; }
+.reel { margin: 0 calc(var(--s5) * -1); transform: rotate(-2.5deg); background: var(--film); box-shadow: 0 14px 26px rgba(31, 42, 32, .28); overflow: hidden; animation: reel-in 1300ms var(--settle) 500ms both; }
 .reel-run { display: flex; gap: 8px; width: max-content; padding: 20px 0 26px; animation: run 90s linear infinite;
   background: repeating-linear-gradient(90deg, transparent 0 9px, var(--sprocket) 9px 17px) 0 6px / 100% 8px no-repeat,
               repeating-linear-gradient(90deg, transparent 0 9px, var(--sprocket) 9px 17px) 0 calc(100% - 4px) / 100% 8px no-repeat; }
@@ -57,7 +59,7 @@ body.dark .notice { background: #34443A; }
 .rise { animation: rise 800ms var(--settle) both; animation-delay: var(--d, 0ms); }
 .join.leave { transform: translateX(-104%); opacity: .3; transition: transform 520ms cubic-bezier(.65, 0, .35, 1), opacity 520ms; }
 @keyframes run { to { transform: translateX(-50%); } }
-@keyframes reel-in { from { transform: rotate(-4deg) translateX(40%); opacity: 0; } }
+@keyframes reel-in { from { transform: rotate(-2.5deg) translateX(40%); opacity: 0; } }
 @keyframes set { from { transform: translateY(.45em) rotate(5deg); opacity: 0; filter: blur(5px); } }
 @keyframes rise { from { transform: translateY(16px); opacity: 0; } }
 
@@ -173,9 +175,11 @@ img.negative { background: #d9a36a; }
 @media (max-height: 640px) {
   .join .display { font-size: 40px; }
   .join .names { margin-top: 0; }
-  .reel { margin-block: 14px auto; }
+  .reel-wrap { margin-block: 22px 22px; }
+  .reel-sprig { width: 100px; height: 100px; top: -46px; }
   .join .lede { margin-top: var(--s2); font-size: 15px; }
   .join .stack { gap: var(--s3); }
   .reel-frame { width: 84px; height: 56px; }
   .reel-run { padding: 15px 0 21px; }
 }
+@media (max-height: 700px) and (min-height: 641px) { .reel-wrap { margin-block: 26px 22px; } }
