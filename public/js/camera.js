@@ -62,7 +62,6 @@ export function cameraView({ event, left, onDone, tabs }) {
   // If the camera is refused (or this is an app's built-in browser) the shutter quietly opens the
   // phone's own camera instead: no error screen, the same 27 frames.
   let mode = canLive ? 'capped' : 'native', opening = null;
-  const allowed = canLive && navigator.permissions ? navigator.permissions.query({ name: 'camera' }).then(p => p.state === 'granted', () => false) : Promise.resolve(false);
   async function start() {
     if (mode === 'native') return false;
     if (stream) return true;
@@ -134,21 +133,25 @@ export function cameraView({ event, left, onDone, tabs }) {
     spend(await capture());
   }
 
-  async function press() {
-    if (left <= 0) return;
+  // Live shots fire on pointerdown, so the shutter feels instant. Everything else (opening the lens,
+  // the phone's own camera) runs on click: iPhones only let a page open the camera picker from a
+  // click or touchend, never from a touch's pointerdown.
+  function openOrPick() {
+    if (left <= 0 || mode === 'live') return;
     if (mode === 'native') return picker.click();
-    if (mode === 'capped') {
-      // the first press opens the lens (if the camera was allowed before, it opens by itself and this
-      // press takes the photo); if the camera is refused, this same tap opens the phone's camera
-      const allowedBefore = await allowed;
-      if (!(await open())) return mode === 'native' && picker.click();
-      if (!allowedBefore) return;
-    }
-    if (stream) shoot();
+    const wasOpening = !!opening;   // already opening by itself because the camera was allowed before
+    open().then(ok => {
+      if (ok && wasOpening) shoot();
+      else if (!ok && mode === 'native') picker.click();   // may need a second tap if the permission prompt took long
+    });
   }
-  shutter.addEventListener('pointerdown', e => { e.preventDefault(); shutter.classList.add('down'); press(); });
+  shutter.addEventListener('pointerdown', e => {
+    shutter.classList.add('down');
+    if (mode === 'live' && stream) { e.preventDefault(); shoot(); }
+  });
+  shutter.addEventListener('click', openOrPick);
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) shutter.addEventListener(t, () => shutter.classList.remove('down'));
-  shutter.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(); } });
+  shutter.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && mode === 'live' && stream) { e.preventDefault(); shoot(); } });
 
   const showPending = n => { pending.textContent = n ? `${plural(n, 'frame')} waiting for signal` : ''; };
   queue.onChange(showPending);
@@ -161,5 +164,5 @@ export function cameraView({ event, left, onDone, tabs }) {
   if (left <= 0) shutter.disabled = true;
   layout();
   // if the camera was allowed before, open the lens straight away
-  allowed.then(yes => yes && open());
+  if (canLive) navigator.permissions?.query({ name: 'camera' }).then(p => p.state === 'granted' && open(), () => {});
 }
