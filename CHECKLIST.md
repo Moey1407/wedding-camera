@@ -22,7 +22,7 @@ Rules from Mo (21 Dec):
 - [x] Countdown before the develop time on the waiting screen (Mo's idea 2)
 - [x] Tap-to-circle option for anyone who can't draw a circle; buzz on Android when a circle closes (Mo's idea 10)
 - [x] Drawn flowers removed from the sheet
-- [ ] "Your frame 14 made the front page" message to guests, with photo credits ("Photo: Thandi, table 12") (Mo's idea 1; needs the newspaper)
+- [x] "Your frame N made the front page" banner on the guest's roll, photo credits throughout the paper (Mo's idea 1)
 - [x] The couple's private hour: full-screen swipe through every photo, right keeps, left hides, undo; hidden photos leave the album but stay with their taker (Mo's idea 4)
 - [x] A note on the back of your roll, written when the roll ends; shows in the couple's Guest book (newspaper letters page still to do)
 - [x] Album sorted by circles, search by guest name
@@ -30,28 +30,29 @@ Rules from Mo (21 Dec):
 - [x] Frame 27: the film roll is lowered into the open tin, its tail of negatives winds up, the lid presses on, and the tin turns to the names. Real 3D (three.js) printed metal tin from Mo's airport references: rolled rims, grooved lid, gold-foil names on the couple's colour, a wax seal with their monogram; your last frames wind in on the leader as negatives
 
 ## 2. The newspaper
-- [ ] Newspaper export, print edition (PDF): front page from the most-circled frames, names from optional guest names, letters page from roll notes
-- [ ] Newspaper live web edition, with moving photos (live photos play inside the page), letters page from roll notes (Mo's idea 5)
+- [x] Newspaper, print edition: tabloid layout (11×17 in), front page from the most-circled frames, credits, letters page on its own page; print or save as PDF
+- [x] Newspaper web edition: live photos move on the page (through the film look); Paper tab for guests when the album is open; couple open it from their page (Mo's idea 5)
 - [ ] A real printed copy: short run from a newspaper printer as the couple's keepsake; the thing other couples would pay for (Mo's idea 6)
 
 ## 3. Exports
-- [ ] Originals (zip)
-- [ ] Bordered prints
-- [ ] Short film
-- [ ] My roll (a guest's own frames)
+- [x] Every original (zip), hidden ones left out
+- [x] Bordered prints (zip): film look, white border with names and photo credit, real date stamp
+- [x] Short film (~30 s, MP4 where the browser can, otherwise WebM): title, most-circled frames with live photos playing, end card
+- [x] Download my roll (zip) for each guest
 - [x] Table cards: QR in Names / Square / Round / Petal dots; Square / Circle / Arch / Heart shapes; initials; two inks; print, PNG, SVG; every style scan-tested
 - [x] Card design saved with the wedding, so both phones print the same card
 - [x] Drawn flowers and glass edge removed from the table card (Mo: off until real pressings are scanned)
 - [ ] Real pressed flowers back on the card and sheet once Mariam's or Mo's pressings are scanned
-- [ ] "My three" card credit line for the app, as free advertising (Mo's idea 7; basic share done)
+- [x] "My three" card carries a quiet "taken on <site>" credit (Mo's idea 7)
 - ~~Table numbers in the QR code~~ (dropped by Mo, 21 Dec: not needed, close cousins only)
 
 ## 4. Quality
-- [ ] Real film colour: a colour table taken from real film plus a real grain scan, instead of the CSS contrast/sepia filter (Mo's idea 9)
-- [ ] Real dot-matrix date font for the date stamp (Mo's idea 9)
+- [x] Real film colour: Fuji Superia 400 colour table (the stock in most disposables), applied on the graphics chip to stills and live clips; the CSS filter is gone (Mo's idea 9)
+- [ ] Grain is generated (clumped, strongest in mid-tones), not yet a scanned grain plate: needs a real scan (Mo could photograph a blank, evenly lit frame of real film)
+- [x] Real date-stamp font (DSEG7, the 7-segment LED digits disposables burn in), glowing in the chosen stamp colour
 
 ## 5. Live photos
-- [ ] Hold the shutter 1.5 s for a live photo, max 5 per roll, small enough to store
+- [x] Live photos: hold the shutter (records up to 3 s, kept if held over 1.2 s), 5 per roll enforced by the server, ~1.2 Mbit/s clips, LIVE mark on the sheet, plays in the viewer and the paper
 
 ## 6. The couple's portal
 - [x] Settings: develop later / instantly, film look, date stamp, who sees the album, guests see own roll during / after
@@ -60,7 +61,7 @@ Rules from Mo (21 Dec):
 - [x] Develop date and time, and Develop now (two taps)
 - [x] Look builder: colours (Sage & white, Dusty rose, Navy & gold, Champagne, Black & white), type (Classic, Romantic, Modern), date-stamp colour; every screen follows it
 - [x] Shot list: the couple writes prompts; guests see a different one under the camera each frame
-- [ ] Built-in scan check for the exact card they designed
+- [x] "Check it scans" reads the exact card design with ZXing (the decoder phones use), close up and small
 
 ## 7. Guests, the camera, and the welcome
 - [x] Welcome (done unless Mo says otherwise): sage, names in two voices (hers upright, his italic, same size), fits one screen on every iPhone
@@ -75,8 +76,8 @@ Rules from Mo (21 Dec):
 
 ## 8. Before the wedding
 - [ ] Real-phone tests: iPhone Safari, Android Chrome, WhatsApp/Instagram browsers, dark room, Names QR with real scanners
-- [ ] Privacy notice (POPIA) and a way for a guest to delete their own photos
-- [ ] Rate limiting on join and upload
+- [x] Plain-words privacy page (POPIA), linked from the welcome; guests can delete every photo they took
+- [x] Rate limits: 40 new cameras an hour per network, 600 uploads an hour per network
 - [ ] Real deploy on Cloudflare with a domain (Mo: domain + Cloudflare account)
 
 ## Parked

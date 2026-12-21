@@ -1,0 +1,78 @@
+// The newest pieces end to end: live photos, the film look, the newspaper (guest and couple),
+// exports (originals, prints, short film), my roll, the scan check, and deleting your own photos.
+const { chromium } = require('/home/claude/.npm-global/lib/node_modules/@playwright/mcp/node_modules/playwright');
+const fs = require('fs');
+const BASE = 'http://127.0.0.1:8788', E = '/e/naadira-muhammed', KEY = process.env.KEY, OUT = '/home/claude/wedcam/tests/shots/';
+const SAMPLES = '/home/claude/rollmock/f/';
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const errs = [];
+  const watch = pg => { pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errs.push(m.text())); };
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, permissions: ['camera'], acceptDownloads: true });
+  const p = await ctx.newPage(); watch(p);
+  const admin = (method, path, data) => ctx.request.fetch(BASE + '/api' + E + path, { method, headers: { 'x-admin-key': KEY }, data });
+  await admin('PUT', '/admin/settings', { developMode: 'later', developAt: new Date(Date.now() + 864e5).toISOString(), filmLook: true, dateStamp: true, album: 'guests', ownRoll: 'during' });
+
+  // other guests with real sample frames and circles
+  const files = fs.readdirSync(SAMPLES).sort();
+  for (const [g, name] of ['Thandi', 'Yusuf'].entries()) {
+    const c = await b.newContext(); const q = await c.newPage();
+    await q.request.post(BASE + '/api' + E + '/join', { data: { name } });
+    const ids = [];
+    for (let i = 0; i < 6; i++) { const r = await q.request.post(BASE + '/api' + E + '/photos', { headers: { 'content-type': 'image/jpeg', 'x-client-id': `g${g}-frame-${i}-xxxx` }, data: fs.readFileSync(SAMPLES + files[(i + g * 6) % files.length]) }); ids.push((await r.json()).id); }
+    await q.request.put(BASE + '/api' + E + '/circles', { data: { ids: ids.slice(0, 2) } });
+    await q.request.put(BASE + '/api' + E + '/note', { data: { note: ['What a beautiful night.', 'The dance floor never emptied.'][g] } });
+    await c.close();
+  }
+
+  // Mo: a still, then a live photo by holding the shutter
+  await p.goto(BASE + E); await p.fill('#name', 'Mo'); await p.click('button[type=submit]');
+  await p.waitForFunction(() => document.querySelector('video')?.videoWidth > 0);
+  const s = await (await p.$('.shutter')).boundingBox();
+  await p.mouse.move(s.x + 40, s.y + 40);
+  await p.mouse.down(); await p.waitForTimeout(800); await p.screenshot({ path: OUT + 'a1-recording.png' }); await p.waitForTimeout(1300); await p.mouse.up();
+  await p.waitForTimeout(3000);
+  console.log('after live:', await p.textContent('.pending'));
+  await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(1500);
+  const mine = await (await p.request.get(BASE + '/api' + E + '/reel')).json();
+  console.log('my frames:', mine.frames.length, 'live:', mine.frames.filter(f => f.live).length);
+
+  // develop: the morning
+  await admin('PUT', '/admin/settings', { developNow: true });
+  await p.request.put(BASE + '/api' + E + '/circles', { data: { ids: [mine.frames[1].id] } });
+  for (const g of [0, 1]) { /* the other guests' circles go in after developing too */ }
+  await p.goto(BASE + E + '/roll'); await p.waitForSelector('.lightbox img'); await p.waitForTimeout(4000);
+  console.log('film look applied:', await p.$$eval('.lightbox img', a => a.filter(i => i.src.startsWith('blob:')).length), 'of', await p.$$eval('.lightbox img', a => a.length));
+  console.log('front page banner:', await p.$eval('.front-page', e => e.textContent).catch(() => 'none'));
+  await p.screenshot({ path: OUT + 'a2-roll.png' });
+  await p.click('.lightbox img[data-id] >> nth=0'); await p.waitForTimeout(1500);
+  console.log('viewer shows live clip:', await p.$('.viewer video, .viewer canvas') !== null, '| stamp:', await p.$eval('.viewer .stamp', e => e.textContent).catch(() => 'none'));
+  await p.screenshot({ path: OUT + 'a3-viewer-live.png' }); await p.click('.viewer .btn');
+  const dl = p.waitForEvent('download'); await p.click('text=Download my roll'); const myRoll = await dl;
+  console.log('my roll zip:', myRoll.suggestedFilename(), fs.statSync(await myRoll.path()).size, 'bytes');
+
+  // the paper, as a guest
+  await p.goto(BASE + E + '/paper'); await p.waitForSelector('.paper .lead img'); await p.waitForTimeout(3500);
+  console.log('paper:', await p.$eval('.lead h2', e => e.textContent), '|', await p.$$eval('.letter-cols blockquote', x => x.length), 'letters | moving:', await p.$$eval('.paper canvas.moving, .paper video.moving', x => x.length));
+  await p.screenshot({ path: OUT + 'a4-paper.png', fullPage: true });
+
+  // the couple: paper with their key, exports, scan check
+  const c = await b.newPage({ viewport: { width: 1280, height: 1000 }, acceptDownloads: true }); watch(c);
+  await c.goto(BASE + E + '/paper#' + KEY); await c.waitForSelector('.paper .lead img'); console.log('couple paper ok');
+  await c.goto(BASE + E + '/couple#' + KEY); await c.waitForSelector('.exports');
+  for (const [label, wait] of [['Every original (zip)', 30000], ['Bordered prints (zip)', 90000]]) {
+    const d = c.waitForEvent('download', { timeout: wait }); await c.click(`text=${label}`); const f = await d;
+    console.log(label, '→', f.suggestedFilename(), fs.statSync(await f.path()).size, 'bytes');
+    if (label.startsWith('Bordered')) fs.copyFileSync(await f.path(), OUT + 'prints.zip');
+  }
+  const film = c.waitForEvent('download', { timeout: 120000 }); await c.click('text=Short film (about 30 s)'); const ff = await film;
+  console.log('film →', ff.suggestedFilename(), fs.statSync(await ff.path()).size, 'bytes'); fs.copyFileSync(await ff.path(), OUT + 'film.' + ff.suggestedFilename().split('.').pop());
+  await c.click('text=Check it scans'); await c.waitForFunction(() => /Scan check|Couldn/.test(document.querySelector('[role=status]')?.textContent || ''), null, { timeout: 30000 });
+  console.log('scan check:', await c.$eval('[role=status]', e => e.textContent));
+
+  // privacy: delete everything I took
+  await p.goto(BASE + E + '/privacy'); await p.click('text=Delete every photo I took'); await p.click('text=Tap again to delete'); await p.waitForTimeout(1200);
+  console.log('privacy:', await p.$eval('.privacy [role=status]', e => e.textContent));
+  console.log('errors:', JSON.stringify(errs));
+  await b.close();
+})().catch(e => { console.error(e); process.exit(1); });

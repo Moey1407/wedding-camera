@@ -2,6 +2,7 @@
 import { h, mount, clock, plural } from './dom.js';
 import { api } from './api.js';
 import { viewer } from './viewer.js';
+import { showFilm } from './film.js';
 
 export function albumView({ event, tabs }) {
   const input = h('input', { type: 'search', placeholder: 'Photos by…', 'aria-label': 'Search photos by who took them', autocomplete: 'off', enterkeyhint: 'search' });
@@ -22,8 +23,8 @@ export function albumView({ event, tabs }) {
       status.textContent = photos.length ? `${plural(photos.length, 'photo')}${q ? ` by ${q}` : ''}, most circled first` : q ? `No photos by “${q}” yet.` : 'No photos yet.';
       grid.replaceChildren(...photos.map(p => {
         const caption = `${p.by ? `by ${p.by}, ` : ''}${clock(p.takenAt)}`;
-        return h('button', { type: 'button', 'aria-label': `Photo ${caption}`, onclick: () => viewer({ src: api.photoUrl(p.id), caption, event }) },
-          h('img', { src: api.photoUrl(p.id), alt: '', loading: 'lazy', decoding: 'async', class: event.filmLook ? 'film-look' : '' }),
+        return h('button', { type: 'button', 'aria-label': `Photo ${caption}`, onclick: () => viewer({ src: api.photoUrl(p.id), caption, event, at: p.takenAt, live: p.live ? api.liveUrl(p.id) : null }) },
+          filmed(api.photoUrl(p.id), event.filmLook, 600),
           p.circles ? h('span', {}, `◯ ${p.circles}`) : null);
       }));
     } catch (err) {
@@ -33,3 +34,5 @@ export function albumView({ event, tabs }) {
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 250); });
   load();
 }
+
+function filmed(src, on, edge) { const img = h('img', { alt: '', decoding: 'async' }); showFilm(img, src, on, edge); return img; }

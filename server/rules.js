@@ -85,3 +85,12 @@ export function cleanLook(raw) {
   for (const [k, ok] of Object.entries(LOOKS)) out[k] = ok.includes(raw[k]) ? raw[k] : ok[0];
   return out;
 }
+
+export const MAX_LIVE = 5;
+export const MAX_CLIP = 4 * 1024 * 1024;
+/** Only real video clips: MP4/QuickTime ('ftyp' box) or WebM (EBML header). */
+export function clipType(b) {
+  if (b.length > 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) return String.fromCharCode(b[8], b[9]) === 'qt' ? 'video/quicktime' : 'video/mp4';
+  if (b.length > 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return 'video/webm';
+  return null;
+}

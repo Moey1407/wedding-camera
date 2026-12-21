@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cleanNote, cleanShotList, cleanLook, isDeveloped, canSeeOwnRoll, canSeeAlbum, canSeePhoto, checkCircles, cleanName, looksLikeJpeg, EVENT_ID } from '../server/rules.js';
+import { clipType, cleanNote, cleanShotList, cleanLook, isDeveloped, canSeeOwnRoll, canSeeAlbum, canSeePhoto, checkCircles, cleanName, looksLikeJpeg, EVENT_ID } from '../server/rules.js';
 
 const ev = over => ({ develop_mode: 'later', develop_at: '2027-03-14T09:00:00+02:00', album: 'guests', own_roll: 'after', frames: 27, ...over });
 const before = Date.parse('2027-03-13T22:00:00+02:00'), after = Date.parse('2027-03-14T09:00:01+02:00');
@@ -52,5 +52,15 @@ describe('notes, shot list, look', () => {
     expect(canSeePhoto(e, ph, { role: 'guest', guestId: 'g2' })).toBe(false);
     expect(canSeePhoto(e, ph, { role: 'guest', guestId: 'g1' })).toBe(true);
     expect(canSeePhoto(e, ph, { role: 'admin' })).toBe(true);
+  });
+});
+
+describe('live photo clips', () => {
+  it('knows mp4, quicktime and webm by their first bytes', () => {
+    const mp4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0]);
+    const qt = new Uint8Array([0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x71, 0x74, 0x20, 0x20, 0]);
+    const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0]);
+    expect(clipType(mp4)).toBe('video/mp4'); expect(clipType(qt)).toBe('video/quicktime'); expect(clipType(webm)).toBe('video/webm');
+    expect(clipType(new Uint8Array([0xff, 0xd8, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).toBe(null);
   });
 });

@@ -17,8 +17,8 @@ export async function onRequestPost(ctx) {
     return json({ ok: true, developAt: at });
   }
   if (b.action !== 'reset') return fail(400, 'unknown action');
-  const { results } = await ctx.env.DB.prepare('SELECT r2_key FROM photos WHERE guest_id = ?').bind(guest.id).all();
-  await Promise.all(results.map(r => ctx.env.PHOTOS.delete(r.r2_key)));
+  const { results } = await ctx.env.DB.prepare('SELECT r2_key, live_key FROM photos WHERE guest_id = ?').bind(guest.id).all();
+  await Promise.all(results.flatMap(r => [r.r2_key, r.live_key].filter(Boolean)).map(k => ctx.env.PHOTOS.delete(k)));
   await ctx.env.DB.batch([
     ctx.env.DB.prepare('DELETE FROM circles WHERE guest_id = ?').bind(guest.id),
     ctx.env.DB.prepare('DELETE FROM photos WHERE guest_id = ?').bind(guest.id),

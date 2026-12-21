@@ -9,7 +9,7 @@ export async function onRequestGet(ctx) {
   const q = (new URL(ctx.request.url).searchParams.get('q') || '').trim().slice(0, 40);
   const like = `%${q.replace(/[\\%_]/g, c => '\\' + c)}%`;
   const { results } = await ctx.env.DB.prepare(
-    `SELECT p.id, p.frame, p.taken_at AS takenAt, g.name AS by, p.hidden,
+    `SELECT p.id, p.frame, p.taken_at AS takenAt, g.name AS by, p.hidden, p.live_key IS NOT NULL AS live,
        (SELECT COUNT(*) FROM circles c WHERE c.photo_id = p.id) AS circles
      FROM photos p JOIN guests g ON g.id = p.guest_id
      WHERE p.event_id = ? AND p.deleted = 0 AND (p.hidden = 0 OR ? = 'admin') AND (? = '' OR g.name LIKE ? ESCAPE '\\')

@@ -19,16 +19,24 @@ export const api = {
   diag: info => fetch(`${base}/diag`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...info, ua: navigator.userAgent.slice(0, 160) }), keepalive: true }).catch(() => {}),
   roll: () => call('/roll'),
   reel: () => call('/reel'),
+  paper: () => call('/paper'),
+  deleteMine: () => call('/mine', { method: 'DELETE' }),
   circle: ids => send('PUT', '/circles', { ids }),
   album: q => call(`/album?q=${encodeURIComponent(q || '')}`),
   photoUrl: id => `${base}/photo/${encodeURIComponent(id)}`,
+  liveUrl: id => `${base}/live/${encodeURIComponent(id)}`,
+  uploadLive: (blob, clientId) => fetch(`${base}/live`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': blob.type || 'video/mp4', 'x-client-id': clientId }, body: blob }),
   upload: (blob, clientId) => fetch(`${base}/photos`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-client-id': clientId }, body: blob }),
   admin: key => ({
+    key,
     get: () => call('/admin/settings', { headers: { 'x-admin-key': key } }),
     save: body => send('PUT', '/admin/settings', body, { 'x-admin-key': key }),
     album: () => call('/album', { headers: { 'x-admin-key': key } }),
+    paper: () => call('/paper', { headers: { 'x-admin-key': key } }),
     remove: id => call(`/admin/photos/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'x-admin-key': key } }),
     hide: (id, hidden) => send('PATCH', `/admin/photos/${encodeURIComponent(id)}`, { hidden }, { 'x-admin-key': key }),
-    photo: async id => URL.createObjectURL(await (await fetch(`${base}/photo/${encodeURIComponent(id)}`, { headers: { 'x-admin-key': key } })).blob())
+    photo: async id => URL.createObjectURL(await (await fetch(`${base}/photo/${encodeURIComponent(id)}`, { headers: { 'x-admin-key': key } })).blob()),
+    blob: async id => (await fetch(`${base}/photo/${encodeURIComponent(id)}`, { headers: { 'x-admin-key': key } })).blob(),
+    live: async id => (await fetch(`${base}/live/${encodeURIComponent(id)}`, { headers: { 'x-admin-key': key } })).blob()
   })
 };

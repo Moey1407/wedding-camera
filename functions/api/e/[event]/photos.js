@@ -1,5 +1,5 @@
 // POST /api/e/:event/photos — one frame from a guest's roll. Body: the JPEG. Header x-client-id makes retries safe.
-import { context, json, fail, randomId } from '../../../../server/http.js';
+import { context, json, fail, randomId, allow, clientIp } from '../../../../server/http.js';
 import { MAX_UPLOAD, looksLikeJpeg } from '../../../../server/rules.js';
 
 const CLIENT_ID = /^[A-Za-z0-9_-]{8,64}$/;
@@ -11,6 +11,7 @@ export async function onRequestPost(ctx) {
   const clientId = ctx.request.headers.get('x-client-id') || '';
   if (!CLIENT_ID.test(clientId)) return fail(400, 'missing x-client-id');
 
+  if (!(await allow(ctx.env, `up:${clientIp(ctx.request)}`, 600, 3600))) return fail(429, 'too many uploads from here; try again later');
   const db = ctx.env.DB;
   const existing = await db.prepare('SELECT id, frame FROM photos WHERE guest_id = ? AND client_id = ?').bind(guest.id, clientId).first();
   if (existing) return json({ id: existing.id, frame: existing.frame, repeat: true });

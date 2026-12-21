@@ -7,6 +7,7 @@ import { sheetView } from './sheet.js';
 import { albumView } from './album.js';
 import { applyLook } from './look.js';
 import { testPanel } from './testpanel.js';
+import { paperView } from './paper.js';
 
 const sub = location.pathname.split('/')[3] || '';
 
@@ -15,6 +16,7 @@ function tabsFor(state, current) {
   if (state.canShoot) links.push(['camera', 'Camera']);
   if (state.ownRoll && state.me) links.push(['roll', 'Your roll']);
   if (state.album) links.push(['album', 'Album']);
+  if (state.album && state.developed) links.push(['paper', 'Paper']);
   if (links.length < 2) return null;
   return h('nav', { class: 'tabs', 'aria-label': 'Sections' }, links.map(([to, label]) =>
     h('a', { href: `/e/${slug}/${to}`, 'aria-current': to === current ? 'page' : false, onclick: e => { e.preventDefault(); history.pushState(null, '', `/e/${slug}/${to}`); route(); } }, label)));
@@ -44,12 +46,36 @@ function joinView(event) {
     h('p', { class: 'lede rise', style: '--d:900ms' }, `A camera for tonight. ${event.frames} frames, developed ${event.developMode === 'instant' ? 'as you go' : day(event.developAt)}.`),
     h('div', { class: 'reel-wrap' }, reel),
     h('div', { class: 'push stack rise', style: '--d:1100ms' }, h('label', {}, name, h('span', { class: 'small' }, 'So you can find your photos later.')), go,
-      h('p', { class: 'small', id: 'msg' }, `Your photos go to ${event.nameA} and ${event.nameB}. Ask them to delete any of yours.`)));
+      h('p', { class: 'small', id: 'msg' }, `Your photos go to ${event.nameA} and ${event.nameB}. `, h('a', { href: `/e/${slug}/privacy`, onclick: e => { e.preventDefault(); history.pushState(null, '', `/e/${slug}/privacy`); route(); } }, 'How your photos are kept'), '.')));
   const msg = form.querySelector('#msg');
   mount(form, { tone: 'sage' });
 }
 
 // Before the develop time: a countdown, so waiting for the morning is part of it.
+// How photos are used, in plain words, and a way to delete everything you took.
+function privacyView(state) {
+  const e = state.event, couple = `${e.nameA} and ${e.nameB}`;
+  const del = h('button', { class: 'btn ghost', type: 'button' }, 'Delete every photo I took');
+  const said = h('p', { class: 'small', role: 'status' });
+  del.addEventListener('click', async () => {
+    if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'This can’t be undone. Tap again to delete'; return; }
+    del.disabled = true;
+    try { const r = await api.deleteMine(); said.textContent = `Deleted ${r.deleted} ${r.deleted === 1 ? 'photo' : 'photos'}. The frames stay used, so your roll doesn’t refill.`; }
+    catch (err) { said.textContent = `Couldn’t delete: ${err.message}`; del.disabled = false; }
+  });
+  const p = text => h('p', {}, text);
+  mount(h('section', { class: 'view privacy' },
+    h('h1', { class: 'display' }, 'Your photos'),
+    p(`This camera belongs to ${couple}'s wedding. The photos you take go to them; they decide who else sees them, and they can delete any photo.`),
+    p('What is kept: the photos you take (and short clips if you hold the shutter), the first name you typed if you typed one, the frames you circle, the note on the back of your roll, and a random code in a cookie so this phone keeps its own roll. Nothing else: no email, no phone number, no location.'),
+    p(`Who sees them: ${couple} first. After the photos develop, other guests see them only if the couple open the album, and never the ones the couple hide.`),
+    p(`How long: until ${couple} delete them. You can delete every photo you took, now, below.`),
+    p(`Questions or a photo you want gone: ask ${couple}.`),
+    state.me ? del : null, said,
+    h('p', { class: 'small' }, 'Kept under South Africa’s Protection of Personal Information Act (POPIA). This is a plain-words summary, not legal advice.'),
+    h('a', { href: `/e/${slug}`, class: 'small', onclick: ev => { ev.preventDefault(); history.pushState(null, '', `/e/${slug}`); route(); } }, 'Back to the camera')), { tone: 'paper' });
+}
+
 function sealedView(state) {
   const e = state.event, at = Date.parse(e.developAt);
   const clockEl = h('p', { class: 'countdown', 'aria-live': 'off' });
@@ -75,6 +101,7 @@ function errorView(text) {
 }
 
 export async function route() {
+  if (sub === 'paper' && location.hash.length > 8) return paperView({ tabs: null, admin: api.admin(decodeURIComponent(location.hash.slice(1))) }).catch(() => errorView('Couldn’t open the paper.'));
   let state;
   try { state = await api.state(); } catch (err) {
     return errorView(err.status === 404 ? 'This wedding camera doesn’t exist. Check the link on your card.' : 'No signal right now. Your photos are safe on this phone.');
@@ -85,8 +112,13 @@ export async function route() {
   document.title = `${event.nameA} & ${event.nameB}`;
   const want = location.pathname.split('/')[3] || sub;
 
-  if (!me) return state.album && want === 'album' ? albumView({ event, tabs: null }) : joinView(event);
+  if (want === 'privacy') return privacyView(state);
+  if (!me) {
+    if (state.album && want === 'paper') return paperView({ tabs: null });
+    return state.album && want === 'album' ? albumView({ event, tabs: null }) : joinView(event);
+  }
   if (want === 'album' && state.album) return albumView({ event, tabs: tabsFor(state, 'album') });
+  if (want === 'paper' && state.album) return paperView({ tabs: tabsFor(state, 'paper') }).catch(() => errorView('The paper isn’t out yet.'));
 
   const left = Math.max(0, me.left - await queue.pendingCount(me.sent));
   state.canShoot = left > 0 && (event.developMode === 'instant' || !state.developed);
@@ -97,7 +129,7 @@ export async function route() {
     return true;
   };
   if (want === 'roll' && state.ownRoll) return (await showRoll()) || sealedView(state);
-  if (state.canShoot) return cameraView({ event, left, negative: !state.ownRoll, onDone: route, tabs: tabsFor(state, 'camera') });
+  if (state.canShoot) return cameraView({ event, left, liveLeft: Math.max(0, 5 - (me.liveUsed || 0)), negative: !state.ownRoll, onDone: route, tabs: tabsFor(state, 'camera') });
   if (state.ownRoll) return (await showRoll()) || sealedView(state);
   return sealedView(state);
 }

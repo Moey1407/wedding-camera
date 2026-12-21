@@ -73,3 +73,15 @@ export function publicEvent(e, env = {}) {
 function parse(text) {
   try { return JSON.parse(text || 'null'); } catch { return null; }
 }
+
+/**
+ * A fixed-window rate limit kept in the database. Returns true if this request may go ahead.
+ * Old windows are swept now and then.
+ */
+export async function allow(env, key, max, windowSec) {
+  const win = Math.floor(Date.now() / 1000 / windowSec);
+  const row = await env.DB.prepare('INSERT INTO rate (key, win, n) VALUES (?, ?, 1) ON CONFLICT (key, win) DO UPDATE SET n = n + 1 RETURNING n').bind(key, win).first();
+  if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM rate WHERE win < ?').bind(win - 2).run();
+  return row.n <= max;
+}
+export const clientIp = req => req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';

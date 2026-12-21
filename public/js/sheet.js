@@ -4,6 +4,8 @@
 import { h, mount, clock } from './dom.js';
 import { api, slug } from './api.js';
 import { viewer } from './viewer.js';
+import { showFilm } from './film.js';
+import { originalsZip, download } from './exports.js';
 
 const MAX = 3, NS = 'http://www.w3.org/2000/svg', HOLD = 320;
 const buzz = ms => navigator.vibrate?.(ms);   // Android buzzes; iPhone browsers don't allow it
@@ -16,8 +18,8 @@ export function sheetView({ event, frames, tabs }) {
   ink.innerHTML = '<defs><filter id="wax" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter></defs>';
 
   const cells = frames.map(f => h('div', { class: 'cell' },
-    h('img', { src: api.photoUrl(f.id), alt: `Frame ${f.frame}`, 'data-id': f.id, decoding: 'async', class: event.filmLook ? 'film-look' : '', draggable: 'false' }),
-    h('b', {}, String(f.frame))));
+    filmed(h('img', { alt: `Frame ${f.frame}`, 'data-id': f.id, decoding: 'async', draggable: 'false' }), api.photoUrl(f.id), event.filmLook, 520),
+    h('b', {}, String(f.frame)), f.live ? h('span', { class: 'live-mark' }, 'LIVE') : null));
   const loupe = h('div', { class: 'loupe', 'aria-hidden': 'true' });
   // a short roll gets bigger frames, so the sheet always fills the screen
   const cols = frames.length <= 4 ? 2 : frames.length <= 12 ? 3 : 4;
@@ -42,8 +44,24 @@ export function sheetView({ event, frames, tabs }) {
     shelf,
     frames.length ? sheet : h('p', { class: 'lede' }, 'Your roll is empty. Nothing was taken on this phone.'),
     frames.length ? tapToggle : null,
+    frames.length ? h('button', { class: 'tap-mode', type: 'button', onclick: async e => {
+      const b = e.currentTarget; b.disabled = true; say('Getting your photos…');
+      try {
+        const z = await originalsZip(frames.map(f => ({ ...f, by: 'me' })), async id => (await fetch(api.photoUrl(id), { credentials: 'same-origin' })).blob(), (i, n) => say(`Packing ${i} of ${n}…`));
+        download(z, `${slug}-my-roll.zip`); say(count());
+      } catch { say('Couldn’t download right now. Try again.'); }
+      b.disabled = false;
+    } }, 'Download my roll') : null,
     tabs);
   mount(view);
+  // if one of this guest's frames made the paper's front page, say so first
+  api.paper().then(p => {
+    const mine = p.stories.slice(0, 4).find(s => s.mine);
+    if (!mine) return;
+    const link = h('a', { class: 'front-page', href: `/e/${slug}/paper`, onclick: e => { e.preventDefault(); history.pushState(null, '', `/e/${slug}/paper`); dispatchEvent(new PopStateEvent('popstate')); } },
+      h('b', {}, `Your frame ${mine.frame} made the ${p.stories[0].id === mine.id ? 'front page' : 'paper'}`), h('span', {}, 'Read it'));
+    view.querySelector('.roll-head').after(link);
+  }).catch(() => {});
 
   const frameOf = id => frames.find(f => f.id === id);
   const say = text => { status.textContent = text; };
@@ -98,14 +116,14 @@ export function sheetView({ event, frames, tabs }) {
   // the print lifts off the sheet and settles on the shelf
   function addPrint(id, fly) {
     const f = frameOf(id);
-    const pic = h('img', { src: api.photoUrl(id), alt: '', class: event.filmLook ? 'film-look' : '' });
-    const print = h('button', { class: 'print-mini', type: 'button', 'data-id': id, 'aria-label': `Frame ${f.frame}, one of your three`, onclick: () => viewer({ src: api.photoUrl(id), caption: `Frame ${f.frame} · ${clock(f.takenAt)}`, event }) },
+    const pic = filmed(h('img', { alt: '' }), api.photoUrl(id), event.filmLook, 520);
+    const print = h('button', { class: 'print-mini', type: 'button', 'data-id': id, 'aria-label': `Frame ${f.frame}, one of your three`, onclick: () => viewer({ src: api.photoUrl(id), caption: `Frame ${f.frame} · ${clock(f.takenAt)}`, event, at: f.takenAt, live: f.live ? api.liveUrl(id) : null }) },
       pic, h('span', {}, String(f.frame)));
     prints.append(print);
     settle();
     if (!fly || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const from = sheet.querySelector(`img[data-id="${id}"]`).getBoundingClientRect(), to = print.getBoundingClientRect();
-    const ghost = h('img', { src: api.photoUrl(id), alt: '', class: `flyer ${event.filmLook ? 'film-look' : ''}` });
+    const ghost = h('img', { src: sheet.querySelector(`img[data-id="${id}"]`).src, alt: '', class: 'flyer' });
     ghost.style.cssText = `left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px`;
     document.body.append(ghost);
     print.style.visibility = 'hidden';
@@ -171,7 +189,7 @@ export function sheetView({ event, frames, tabs }) {
         return circle(hit.id, loopRound(hit));
       }
       const f = frameOf(hit.id);
-      return viewer({ src: api.photoUrl(f.id), caption: `Frame ${f.frame} · ${clock(f.takenAt)}`, event });
+      return viewer({ src: api.photoUrl(f.id), caption: `Frame ${f.frame} · ${clock(f.takenAt)}`, event, at: f.takenAt, live: f.live ? api.liveUrl(f.id) : null });
     }
     const gap = Math.hypot(p[0].x - p[p.length - 1].x, p[0].y - p[p.length - 1].y);
     if (size < 28 || gap > size * 0.45) { fade(stroke); return say('Only circles count. Go all the way round a frame.'); }
@@ -207,7 +225,8 @@ export function sheetView({ event, frames, tabs }) {
         g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, -w / 2, -hgt / 2, w, hgt);
         g.restore();
       });
-      g.fillStyle = '#6d7669'; g.font = '34px Newsreader, Georgia, serif'; g.fillText('my three, from their wedding camera', W / 2, H - 90);
+      g.fillStyle = '#6d7669'; g.font = '34px Newsreader, Georgia, serif'; g.fillText('my three, from their wedding camera', W / 2, H - 120);
+      g.font = '28px system-ui, sans-serif'; g.fillStyle = '#9aa196'; g.fillText(`taken on ${location.host}`, W / 2, H - 70);   // a quiet credit, for the next couple
       const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
       const file = new File([blob], `${slug}-my-three.jpg`, { type: 'image/jpeg' });
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
@@ -231,7 +250,7 @@ export function sheetView({ event, frames, tabs }) {
 
   // place saved circles once the images have their size
   const ready = () => { saved.forEach(id => { const b = boxes().find(x => x.id === id); if (b) circle(id, loopRound(b), { quiet: true }); }); say(count()); };
-  Promise.all(cells.map(c => c.querySelector('img').decode().catch(() => {}))).then(() => requestAnimationFrame(ready));
+  requestAnimationFrame(() => requestAnimationFrame(ready));   // frames have a fixed shape, so circles can be placed before the pictures arrive
   addEventListener('resize', function redraw() {
     if (!view.isConnected) return removeEventListener('resize', redraw);
     const ids = [...circles.keys()];
@@ -239,3 +258,5 @@ export function sheetView({ event, frames, tabs }) {
     ids.forEach(id => { const b = boxes().find(x => x.id === id); if (b) circle(id, loopRound(b), { quiet: true }); });
   });
 }
+
+const filmed = (img, src, on, edge) => { showFilm(img, src, on, edge); return img; };

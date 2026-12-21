@@ -4,6 +4,7 @@ import { h, mount, clock, day, plural } from './dom.js';
 import { api, slug } from './api.js';
 import { qrSvg, qrPng, DOTS, SHAPES, FILLS, INKS } from './qr.js';
 import { applyLook, PALETTES, TYPES, STAMPS } from './look.js';
+import { originalsZip, printsZip, shortFilm, download } from './exports.js';
 
 const key = decodeURIComponent(location.hash.slice(1));
 const admin = api.admin(key);
@@ -66,7 +67,7 @@ async function load() {
   });
   const reveal = h('div', { class: 'reveal' }, h('div', {}, h('b', {}, 'The morning reveal'), whenLine), h('div', { class: 'reveal-do' }, when, now));
 
-  const nav = h('nav', { class: 'portal-nav', 'aria-label': 'Sections' }, [['tonight', 'Tonight'], ['hour', 'Private hour'], ['look', 'Look'], ['shots', 'Shot list'], ['cards', 'Table cards'], ['book', 'Guest book'], ['settings', 'Settings'], ['photos', 'Every photo']]
+  const nav = h('nav', { class: 'portal-nav', 'aria-label': 'Sections' }, [['tonight', 'Tonight'], ['hour', 'Private hour'], ['paper', 'Newspaper'], ['exports', 'Exports'], ['look', 'Look'], ['shots', 'Shot list'], ['cards', 'Table cards'], ['book', 'Guest book'], ['settings', 'Settings'], ['photos', 'Every photo']]
     .map(([id, label]) => h('a', { href: `#${key}`, onclick: e => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); } }, label)));
 
   mount(h('div', { class: 'view couple' },
@@ -75,6 +76,10 @@ async function load() {
       nav,
       h('h2', { id: 'tonight' }, 'Tonight'), live, reveal,
       h('h2', { id: 'hour' }, 'Your private hour'), privateHour(event, status),
+      h('h2', { id: 'paper' }, 'The newspaper'), h('div', { class: 'hour' },
+        h('p', { class: 'small' }, 'The morning paper: the most-circled frames on the front page with their photographers, live photos that move, and a letters page from the notes on the backs of the rolls. Print it or save it as a PDF from there.'),
+        h('a', { class: 'btn', href: `/e/${slug}/paper#${encodeURIComponent(key)}`, target: '_blank', rel: 'noopener' }, 'Open the newspaper')),
+      h('h2', { id: 'exports' }, 'Exports'), exportsPanel(event, status),
       h('h2', { id: 'look' }, 'Look'), lookBuilder(event, status),
       h('h2', { id: 'shots' }, 'Shot list'), shotList(event, status),
       h('h2', { id: 'book' }, 'Guest book'), guestBook(data.notes),
@@ -252,7 +257,41 @@ function tableCard(event, link, status) {
       choice('Ink', 'ink', INKS)),
     h('div', { class: 'saves' },
       h('button', { class: 'btn', type: 'button', onclick: () => print() }, 'Print table cards'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: async e => {
+        // read the exact card you designed, big and small, the way a phone camera would
+        const b = e.currentTarget; b.disabled = true; status.textContent = 'Checking your card scans…';
+        try {
+          const { scans } = await import('./scan.js');
+          // print size on a card, then the same card seen small, from further away
+          const read = async px => scans(await qrPng(link, style, px), link);
+          const big = await read(900), small = await read(360);
+          status.textContent = big && small ? 'Scan check: this card scans, close up and from further away.' : big ? 'Scan check: it scans close up. Print it bigger (8 cm or more) to be safe.' : 'Scan check: this design didn’t scan. Try Round or Square dots.';
+        } catch (err) { status.textContent = `Couldn’t check: ${err.message}`; }
+        b.disabled = false;
+      } }, 'Check it scans'),
       h('button', { class: 'btn ghost', type: 'button', onclick: async () => save(await qrPng(link, style), 'png') }, 'Download PNG'),
       h('button', { class: 'btn ghost', type: 'button', onclick: () => save(new Blob([new XMLSerializer().serializeToString(qrSvg(link, style))], { type: 'image/svg+xml' }), 'svg') }, 'Download SVG')),
     h('p', { class: 'small' }, 'Every style is tested to scan. Print the card at least 6 cm wide, 8 cm for the heart.'));
+}
+
+// Exports: made here in the browser from the photos you keep (hidden ones are left out).
+function exportsPanel(event, status) {
+  const bar = h('progress', { class: 'export-bar', max: 1, value: 0, hidden: true });
+  const job = (label, make) => h('button', { class: 'btn ghost', type: 'button', onclick: async e => {
+    const b = e.currentTarget; b.disabled = true; bar.hidden = false; bar.value = 0; status.textContent = `${label}: getting the photos…`;
+    try {
+      const { photos } = await admin.album();
+      const kept = photos.filter(p => !p.hidden);
+      if (!kept.length) throw new Error('no photos yet');
+      await make(kept, (i, n) => { bar.value = n ? i / n : i; status.textContent = `${label}: ${n ? `${i} of ${n}` : `${Math.round(i * 100)}%`}`; });
+      status.textContent = `${label}: downloaded.`;
+    } catch (err) { status.textContent = `${label}: ${err.message}`; }
+    b.disabled = false; bar.hidden = true;
+  } }, label);
+  const base = `${slug}`;
+  return h('div', { class: 'exports' },
+    job('Every original (zip)', async (kept, p) => download(await originalsZip(kept, admin.blob, p), `${base}-originals.zip`)),
+    job('Bordered prints (zip)', async (kept, p) => download(await printsZip(kept, admin.blob, event, p), `${base}-prints.zip`)),
+    job('Short film (about 30 s)', async (kept, p) => { const f = await shortFilm(kept, admin.blob, admin.live, event, v => p(v, 0)); download(f, `${base}-film.${f.type.includes('mp4') ? 'mp4' : 'webm'}`); }),
+    bar, h('p', { class: 'small' }, 'The film records in real time, so keep this tab open while it plays.'));
 }

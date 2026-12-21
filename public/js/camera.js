@@ -12,7 +12,7 @@ const canLive = !inAppBrowser && !!navigator.mediaDevices?.getUserMedia;
 const NATIVE_KEY = `cam-native:${location.pathname.split('/')[2]}`;
 const rememberedNative = (() => { try { return localStorage.getItem(NATIVE_KEY) === '1'; } catch { return false; } })();
 
-export function cameraView({ event, left, negative = true, onDone, tabs }) {
+export function cameraView({ event, left, liveLeft = 5, negative = true, onDone, tabs }) {
   let frame = event.frames - left + 1, facing = 'environment', stream = null, flashOn = true, rolling = null;
 
   const video = h('video', { playsinline: true, muted: true, autoplay: true, 'aria-label': 'Camera view' });
@@ -138,15 +138,16 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
   }
 
   function spend(blob) {
-    if (!blob || left <= 0) return;
-    queue.add(blob);
+    if (!blob || left <= 0) return null;
+    const cid = queue.add(blob);
     last.style.backgroundImage = `url(${URL.createObjectURL(blob)})`;
     last.classList.remove('empty');
     rollCounter(left, left - 1);
     left -= 1; frame += 1;
     place();
     showPrompt();
-    if (left === 0) { shutter.disabled = true; setTimeout(() => { stop(); rollEnd({ event, onDone }); }, 900); }
+    if (left === 0) { shutter.disabled = true; setTimeout(() => { stop(); rollEnd({ event, onDone }); }, recording ? 3400 : 900); }
+    return cid;
   }
 
   async function shoot() {
@@ -155,7 +156,38 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
     setTimeout(() => blink.classList.remove('on'), 80);
     if (facing === 'user' && flashOn) { flash.classList.add('on'); setTimeout(() => flash.classList.remove('on'), 140); }
     navigator.vibrate?.(8);
-    spend(await capture());
+    return spend(await capture());
+  }
+
+  // Live photos: keep holding the shutter and the camera keeps recording for up to 3 seconds.
+  // The still is taken the moment you press, so a normal tap stays instant. 5 per roll.
+  const liveMime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'].find(t => window.MediaRecorder?.isTypeSupported?.(t));
+  const liveTag = h('span', { class: 'live-tag', 'aria-hidden': 'true' }, 'LIVE');
+  gate.append(liveTag);
+  let holdTimer = null, recording = null;
+  function startLive(shotCid) {
+    if (!liveMime || !stream || liveLeft <= 0) return;
+    const chunks = [], rec = new MediaRecorder(stream, { mimeType: liveMime, videoBitsPerSecond: 1_200_000 });
+    const began = performance.now();
+    recording = { rec, began, shotCid };
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    rec.onstop = async () => {
+      const long = performance.now() - began >= 1200;
+      recording = null;
+      view.classList.remove('recording');
+      if (!long || !(await shotCid)) return;
+      liveLeft -= 1;
+      queue.addLive(await shotCid, new Blob(chunks, { type: liveMime.split(';')[0] }));
+      pending.textContent = `Live photo kept · ${liveLeft} left`;
+      setTimeout(() => { if (pending.textContent.startsWith('Live')) pending.textContent = ''; }, 2500);
+    };
+    rec.start();
+    view.classList.add('recording');
+    setTimeout(() => recording?.rec === rec && rec.state === 'recording' && rec.stop(), 3000);
+  }
+  function endHold() {
+    clearTimeout(holdTimer);
+    if (recording?.rec.state === 'recording') recording.rec.stop();
   }
 
   // Live shots fire on pointerdown, so the shutter feels instant. Everything else (opening the lens,
@@ -172,10 +204,15 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
   }
   shutter.addEventListener('pointerdown', e => {
     shutter.classList.add('down');
-    if (mode === 'live' && stream) { e.preventDefault(); shoot(); }
+    if (mode === 'live' && stream) {
+      e.preventDefault();
+      const shot = shoot();
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => startLive(shot), 450);
+    }
   });
   shutter.addEventListener('click', openOrPick);
-  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) shutter.addEventListener(t, () => shutter.classList.remove('down'));
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) shutter.addEventListener(t, () => { shutter.classList.remove('down'); endHold(); });
   shutter.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && mode === 'live' && stream) { e.preventDefault(); shoot(); } });
 
   const showPending = n => { pending.textContent = n ? `${plural(n, 'frame')} waiting for signal` : ''; };

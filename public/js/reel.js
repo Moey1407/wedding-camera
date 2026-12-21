@@ -33,7 +33,7 @@ export async function openReel({ event, onClose }) {
   const waiting = await queue.pendingShots();
   const sent = new Set(data.frames.map(f => f.clientId));
   const frames = [
-    ...data.frames.map(f => ({ src: api.photoUrl(f.id), at: f.takenAt, frame: f.frame })),
+    ...data.frames.map(f => ({ src: api.photoUrl(f.id), at: f.takenAt, frame: f.frame, live: f.live ? api.liveUrl(f.id) : null })),
     ...waiting.filter(w => !sent.has(w.cid)).map((w, i) => {
       const src = URL.createObjectURL(w.blob); urls.push(src);
       return { src, at: new Date(w.at).toISOString(), frame: data.frames.length + i + 1, waiting: true };
@@ -52,7 +52,7 @@ export async function openReel({ event, onClose }) {
     return;
   }
   track.append(...frames.map(f => h('button', { type: 'button', class: 'reel-frame-btn', 'aria-label': `Frame ${f.frame}, ${clock(f.at)}${f.waiting ? ', still sending' : ''}`, onclick: () =>
-    viewer({ src: f.src, caption: neg ? `Frame ${f.frame} · negative` : `Frame ${f.frame} · ${clock(f.at)}`, event: neg ? { ...event, filmLook: false, dateStamp: false } : event, date: null, negative: neg }) },
+    viewer({ src: f.src, caption: neg ? `Frame ${f.frame} · negative` : `Frame ${f.frame} · ${clock(f.at)}`, event: neg ? { ...event, filmLook: false, dateStamp: false } : event, date: null, negative: neg, live: f.live || null }) },
     h('img', { src: f.src, alt: '', loading: 'lazy', decoding: 'async' }),
     h('span', { class: 'reel-edge' }, `${f.frame} ▸ ${f.frame}A`),
     f.waiting ? h('span', { class: 'reel-wait' }, 'sending') : null)));

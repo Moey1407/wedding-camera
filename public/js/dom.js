@@ -21,6 +21,7 @@ export function mount(view, { tone = 'paper', dark = false } = {}) {
   if (dark) tone = 'dark';
   document.body.classList.toggle('dark', tone === 'dark');
   document.body.classList.toggle('sage', tone === 'sage');
+  document.body.classList.remove('paper-page');
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue(TONES[tone]).trim());
   const app = document.getElementById('app');
   app.replaceChildren(view);
@@ -43,3 +44,9 @@ export function day(iso, now = new Date()) {
 }
 
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
+/** The date as a disposable camera prints it in the corner: '27 3 14 */
+export function stampText(iso) {
+  const d = new Date(iso);
+  return `'${String(d.getFullYear()).slice(2)} ${d.getMonth() + 1} ${String(d.getDate()).padStart(2, ' ')}`;
+}

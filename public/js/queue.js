@@ -30,13 +30,13 @@ const changed = async () => { const n = await pendingCount(); listeners.forEach(
 export async function pendingCount(sent = []) {
   const all = await tx('readonly', s => s.getAll());
   const have = new Set(sent);
-  return all.filter(x => x.event === slug && !have.has(x.cid)).length;
+  return all.filter(x => x.event === slug && x.kind !== 'live' && !have.has(x.cid)).length;
 }
 
 /** Shots still waiting on this phone, oldest first, so the reel can show them before they upload. */
 export async function pendingShots() {
   const all = await tx('readonly', s => s.getAll());
-  return all.filter(x => x.event === slug).sort((a, b) => a.at - b.at);
+  return all.filter(x => x.event === slug && x.kind !== 'live').sort((a, b) => a.at - b.at);
 }
 
 export function newClientId() {
@@ -45,8 +45,16 @@ export function newClientId() {
 }
 
 export async function add(blob) {
-  await tx('readwrite', s => s.put({ cid: newClientId(), event: slug, blob, at: Date.now() }));
+  const cid = newClientId();
+  await tx('readwrite', s => s.put({ cid, event: slug, blob, at: Date.now() }));
   changed();
+  flush();
+  return cid;
+}
+
+/** The moving part of a live photo, sent after its still. */
+export async function addLive(photoCid, blob) {
+  await tx('readwrite', s => s.put({ cid: `live-${photoCid}`, kind: 'live', photoCid, event: slug, blob, at: Date.now() }));
   flush();
 }
 
@@ -59,8 +67,9 @@ export async function flush() {
   try {
     const all = (await tx('readonly', s => s.getAll())).filter(x => x.event === slug).sort((a, b) => a.at - b.at);
     for (const shot of all) {
-      const res = await api.upload(shot.blob, shot.cid);
+      const res = shot.kind === 'live' ? await api.uploadLive(shot.blob, shot.photoCid) : await api.upload(shot.blob, shot.cid);
       // 409: the roll was already full; 413/415: the phone made something we can't keep. Either way, stop retrying it.
+      // a clip whose still hasn't arrived yet gets 404: keep it and try again
       if (res.ok || [409, 413, 415].includes(res.status)) await tx('readwrite', s => s.delete(shot.cid));
       else throw new Error(`upload ${res.status}`);
     }
