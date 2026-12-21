@@ -2,7 +2,7 @@
 // A real 3D object (three.js), not a drawing. Built to public/js/canister.js by `npm run build`.
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
-  PMREMGenerator, LatheGeometry, ExtrudeGeometry, Shape, Vector2,
+  PMREMGenerator, DoubleSide, MeshPhysicalMaterial, LatheGeometry, ExtrudeGeometry, Shape, Vector2, ACESFilmicToneMapping, PCFSoftShadowMap, ShadowMaterial,
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, CylinderGeometry, BoxGeometry, PlaneGeometry,
   MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, HemisphereLight, DirectionalLight, SRGBColorSpace, Color
 } from 'three';
@@ -17,6 +17,10 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(w, h);
   renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = ACESFilmicToneMapping;   // film-like highlights, so the metal and gold don't clip
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFSoftShadowMap;
   host.append(renderer.domElement);
 
   const scene = new Scene();
@@ -24,19 +28,27 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
   const pmrem = new PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   const camera = new PerspectiveCamera(32, w / h, 0.1, 100);
-  camera.position.set(0, 0.5, 7.2);
-  camera.lookAt(0, 0, 0);
-  scene.add(new HemisphereLight(0xffffff, 0x2b3a2d, 0.6));
-  const key = new DirectionalLight(0xffffff, 1.8); key.position.set(3, 4, 5); scene.add(key);
-  const rim = new DirectionalLight(0xffffff, 1.2); rim.position.set(-4, 2, -3); scene.add(rim);
+  camera.position.set(0, 1.5, 7.2);
+  camera.lookAt(0, -0.15, 0);   // a little from above, so it stands on something
+  // one warm key light from the upper left, a cool rim from behind, little fill: strong, real contrast
+  scene.environmentIntensity = 0.55;
+  scene.add(new HemisphereLight(0xfff4e6, 0x0b0f0b, 0.25));
+  const key = new DirectionalLight(0xfff1dc, 3.2); key.position.set(-3.5, 5, 4.5);
+  key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 6;
+  Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 20 });
+  scene.add(key);
+  const rim = new DirectionalLight(0xdfe8ff, 2.2); rim.position.set(4, 2.5, -4); scene.add(rim);
+  // the surface it stands on: only its shadow shows, so it sits on the page rather than floating
+  const ground = new Mesh(new PlaneGeometry(14, 14), new ShadowMaterial({ opacity: 0.55 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
   // the printed tin: the couple's deep colour with gold foil, like a fine perfume tin
   const W = 2048, H = 1024;
   const label = document.createElement('canvas'); label.width = W; label.height = H;
   const foil = document.createElement('canvas'); foil.width = W; foil.height = H;   // where the gold foil is: metal and glossy
   const g = label.getContext('2d'), f = foil.getContext('2d');
-  const gold = '#C9A55C';
-  g.fillStyle = deep; g.fillRect(0, 0, W, H);
+  const gold = '#E2BE6C';
+  g.fillStyle = new Color(deep).multiplyScalar(0.8).getStyle(); g.fillRect(0, 0, W, H);
   f.fillStyle = '#000'; f.fillRect(0, 0, W, H);
   const both = draw => { g.fillStyle = g.strokeStyle = gold; f.fillStyle = f.strokeStyle = '#fff'; draw(g); draw(f); };
   both(c => {
@@ -52,14 +64,16 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
   const foilTex = new CanvasTexture(foil);
   const roughFoil = document.createElement('canvas'); roughFoil.width = W; roughFoil.height = H;
   const rf = roughFoil.getContext('2d'); rf.filter = 'invert(1)'; rf.drawImage(foil, 0, 0);   // foil glossy, print satin
+  rf.filter = 'none'; rf.globalAlpha = 0.08;
+  for (let i = 0; i < 9000; i++) { rf.fillStyle = Math.random() > 0.5 ? '#000' : '#fff'; rf.fillRect(Math.random() * W, Math.random() * H, 2, 2); }   // the slight unevenness of printed tin
   const roughTex = new CanvasTexture(roughFoil);
 
-  const metal = new MeshStandardMaterial({ color: 0xb9b2a6, metalness: 1, roughness: 0.28 });
-  const dark = new MeshStandardMaterial({ color: 0x141414, metalness: 0.5, roughness: 0.45 });
+  const metal = new MeshStandardMaterial({ color: 0xd6d0c4, metalness: 1, roughness: 0.2 });
+  const dark = new MeshStandardMaterial({ color: 0x0e0e0e, metalness: 0.3, roughness: 0.6 });
   const can = new Group();
   // the tin's body, turned on a lathe: printed wall with a rolled rim and a bead at each end
   const wall = new Mesh(new CylinderGeometry(1, 1, 2.0, 96, 1, true),
-    new MeshStandardMaterial({ map: tex, metalnessMap: foilTex, metalness: 1, roughnessMap: roughTex, roughness: 0.75 }));
+    new MeshStandardMaterial({ map: tex, metalnessMap: foilTex, metalness: 1, roughnessMap: roughTex, roughness: 0.62, bumpMap: foilTex, bumpScale: 1.2 }));   // the foil is pressed in, so it catches light at an angle
   wall.rotation.y = Math.PI;   // the names face the camera
   can.add(wall);
   const rolled = side => {
@@ -71,10 +85,11 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
   can.add(rolled(1), rolled(-1));
   // the lid: concentric grooves pressed into the metal
   const lid = [];
-  for (let i = 0; i <= 60; i++) { const r = 1.06 * (1 - i / 60); lid.push(new Vector2(r, 1.24 + 0.006 * Math.sin(i * 1.3) * (i > 6 ? 1 : 0))); }
-  can.add(new Mesh(new LatheGeometry(lid.reverse(), 96), metal));
+  for (let i = 0; i <= 240; i++) { const r = 0.99 * (1 - i / 240); lid.push(new Vector2(r, 1.19 + (i > 20 ? 0.005 * Math.sin(i / 240 * Math.PI * 2 * 14) : 0))); }   // smooth pressed rings
+  can.add(new Mesh(new LatheGeometry(lid.reverse(), 128), metal.clone()));
+  can.children.at(-1).material.side = DoubleSide;
   const base = new Mesh(new CylinderGeometry(1.06, 1.06, 0.02, 96), metal); base.position.y = -1.24; can.add(base);
-  const spool = new Mesh(new CylinderGeometry(0.26, 0.26, 0.22, 48), dark); spool.position.y = 1.35; can.add(spool);
+  const spool = new Mesh(new CylinderGeometry(0.26, 0.26, 0.24, 48), dark); spool.position.y = 1.3; can.add(spool);
   // the felt-lined slot the film goes into
   const slot = new Mesh(new BoxGeometry(0.06, 1.6, 0.3), dark); slot.position.set(1.0, 0, 0.12); can.add(slot);
 
@@ -91,18 +106,19 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
   // map the face texture straight across the seal
   const uv = sealGeo.attributes.uv, pos = sealGeo.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 0.72 + 0.5, pos.getY(i) / 0.72 + 0.5);
-  const seal = new Mesh(sealGeo, new MeshStandardMaterial({ color: new Color(wax).multiplyScalar(0.55), roughness: 0.5, metalness: 0.02, bumpMap: bump, bumpScale: 6 }));
+  const seal = new Mesh(sealGeo, new MeshPhysicalMaterial({ color: new Color(wax).multiplyScalar(0.55), roughness: 0.45, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.25, bumpMap: bump, bumpScale: 10 }));   // wax: a soft body under a glossy skin
   seal.position.set(0, -0.62, 1.0); can.add(seal);
 
   can.rotation.set(0.12, -0.6, 0.06);
+  can.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(can);
 
   // the film leader, with the last frames of the roll on it, sliding into the slot
   const strip = document.createElement('canvas');
   strip.width = 1600; strip.height = 280;
   const s = strip.getContext('2d');
-  s.fillStyle = '#1a1612'; s.fillRect(0, 0, 1600, 280);
-  s.fillStyle = '#3a342c';
+  s.fillStyle = '#6b3a17'; s.fillRect(0, 0, 1600, 280);   // the orange-brown base of colour negative film
+  s.fillStyle = 'rgba(20,10,4,.85)';
   for (let x = 8; x < 1600; x += 34) { s.fillRect(x, 12, 18, 24); s.fillRect(x, 244, 18, 24); }
   const stripTex = new CanvasTexture(strip); stripTex.colorSpace = SRGBColorSpace;
   const pics = frames.slice(-5);
@@ -116,9 +132,25 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
     });
     stripTex.needsUpdate = true;
   });
-  const plane = new PlaneGeometry(7, 1.22); plane.translate(-3.5, 0, 0);   // anchored at its right end, the end that goes in first
-  const leader = new Mesh(plane, new MeshBasicMaterial({ map: stripTex, transparent: true }));
-  scene.add(leader);
+  // the leader is a real strip: it lies across the front, wraps round the tin and slides into the slot
+  const R = 1.1, LEN = 4.6, HALF = 0.45, N = 120, PHI1 = 0.14, ARC = R * (Math.PI / 2 - PHI1);
+  const along = sPath => sPath < LEN ? [-(LEN - sPath), R] : (phi => [R * Math.cos(phi), R * Math.sin(phi)])(Math.PI / 2 - (sPath - LEN) / R);
+  const stripGeo = new PlaneGeometry(1, 1, N, 1);
+  const leader = new Mesh(stripGeo, new MeshStandardMaterial({ map: stripTex, transparent: true, opacity: 0.985, roughness: 0.3, metalness: 0, side: DoubleSide }));
+  leader.castShadow = true;
+  can.add(leader);
+  function placeStrip(w) {
+    const left = 1 - w, end = LEN + ARC, pos = stripGeo.attributes.position, uv = stripGeo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const k = i % (N + 1), top = i <= N;
+      const [x, z] = along(end - left * LEN + left * LEN * k / N);
+      pos.setXYZ(i, x, top ? HALF : -HALF, z);
+      uv.setX(i, left * k / N);
+    }
+    pos.needsUpdate = uv.needsUpdate = true;
+    stripGeo.computeVertexNormals();
+    leader.visible = left > 0.004;
+  }
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const T = reduce ? 1 : 3600;
@@ -131,13 +163,10 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
       // the canister drifts in and turns to show its label; the leader slides into the slot and shrinks away
       const a = ease(Math.min(1, t * 1.4));
       can.position.set(1.2 - a * 1.2, -0.05 + (1 - a) * 0.3, 0);
-      can.rotation.y = -1.9 + ease(t) * 1.75;   // turns from the slot side round to the names
+      ground.position.y = can.position.y - 1.25;
+      can.rotation.y = -1.9 + ease(t) * 1.95;   // turns from the slot side round to the names
       const u = Math.min(1, Math.max(0, (t - 0.08) / 0.72)), wind = u * u * (3 - 2 * u);   // slow start, slow finish, like a hand winding
-      const left = Math.max(0.0001, 1 - wind);
-      leader.position.set(can.position.x + 0.92, can.position.y, 1.12);   // just in front of the canister's edge, where the slot is
-      leader.scale.set(left, 1, 1);
-      stripTex.repeat.set(left, 1);   // the frames slide in rather than squash
-      leader.visible = wind < 0.995;
+      placeStrip(wind);
       renderer.render(scene, camera);
       if (t < 1) raf = requestAnimationFrame(frame);
       else done({ stop: () => { cancelAnimationFrame(raf); pmrem.dispose(); renderer.dispose(); renderer.domElement.remove(); }, idle });
