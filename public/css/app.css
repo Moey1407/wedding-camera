@@ -107,7 +107,7 @@ body.dark .notice { background: #34443A; }
 .last:active { transform: scale(.94); }
 .last.empty { visibility: hidden; }
 /* an orange-brown film negative: inverted, with the mask colour of colour negative film */
-.negative { filter: invert(1) sepia(.55) saturate(2.4) hue-rotate(-14deg) brightness(.88) contrast(.95); }
+.negative { filter: invert(1) sepia(.9) saturate(1.7) hue-rotate(-12deg) brightness(.92) contrast(.9); }
 img.negative { background: #d9a36a; }
 
 /* your roll: a strip of film that slides up and swipes sideways */
@@ -124,7 +124,7 @@ img.negative { background: #d9a36a; }
 .reel-strip::-webkit-scrollbar { display: none; }
 .reel-frame-btn { position: relative; flex: none; height: min(52vh, 440px); aspect-ratio: 3 / 4; scroll-snap-align: center; border: 0; padding: 0; background: var(--film-base); border-radius: 3px; cursor: pointer; }
 .reel-frame-btn img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 3px; }
-.neg .reel-frame-btn img { filter: invert(1) sepia(.55) saturate(2.4) hue-rotate(-14deg) brightness(.88) contrast(.95); }
+.neg .reel-frame-btn img { filter: invert(1) sepia(.9) saturate(1.7) hue-rotate(-12deg) brightness(.92) contrast(.9); }
 .reel-edge { position: absolute; left: 2px; bottom: -19px; font: var(--tiny); font-size: 10px; color: var(--edge-print); letter-spacing: .04em; }
 .reel-wait { position: absolute; right: 8px; top: 8px; font-size: 12px; background: rgba(0, 0, 0, .55); color: var(--print); padding: 2px 8px; border-radius: 99px; }
 .reel-note { margin: var(--s3) var(--s5) 0; font-size: 15px; color: var(--night-muted); }
