@@ -164,15 +164,16 @@ function namesMask(lines, n) {
   const g = c.getContext('2d', { willReadFrequently: true });
   g.fillStyle = g.strokeStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineWidth = S * .012; g.lineJoin = 'round';   // a touch bolder, so the letters survive being made of dots
-  const rows = lines.length, lineH = S * .9 / rows;
-  lines.forEach((line, k) => {
-    let size = lineH * 1.05;
-    g.font = `${size}px Gloock, Georgia, serif`;
-    const w = g.measureText(line).width;
-    if (w > S * .94) { size *= S * .94 / w; g.font = `${size}px Gloock, Georgia, serif`; }
-    g.fillText(line, S / 2, S * .05 + lineH * (k + .5));
-    g.strokeText(line, S / 2, S * .05 + lineH * (k + .5));
-  });
+  // both names the same size: whatever the longer one needs to fit
+  const [top, bottom] = lines;
+  let size = S * .36;
+  g.font = `${size}px Gloock, Georgia, serif`;
+  const widest = Math.max(g.measureText(top).width, g.measureText(bottom).width);
+  if (widest > S * .94) size *= S * .94 / widest;
+  g.font = `${size}px Gloock, Georgia, serif`;
+  for (const [line, y] of [[top, S * .28], [bottom, S * .72]]) { g.fillText(line, S / 2, y); g.strokeText(line, S / 2, y); }
+  g.font = `italic ${size * .55}px Newsreader, Georgia, serif`;
+  g.fillText('&', S / 2, S * .5);
   const px = g.getImageData(0, 0, S, S).data;
   return (y, x) => px[(y * S + x) * 4 + 3] > 110;
 }
