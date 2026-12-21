@@ -1,6 +1,8 @@
 # Test host: runs the Cloudflare Pages app with its local database and photo store.
 # Data lives inside the container and is wiped when the Space restarts.
 FROM node:22-slim
+# the Workers runtime needs the system's certificate list to start
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN useradd -m -u 1001 app || true
 WORKDIR /app
 COPY package.json ./
