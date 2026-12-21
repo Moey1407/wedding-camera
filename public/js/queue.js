@@ -33,6 +33,12 @@ export async function pendingCount(sent = []) {
   return all.filter(x => x.event === slug && !have.has(x.cid)).length;
 }
 
+/** Shots still waiting on this phone, oldest first, so the reel can show them before they upload. */
+export async function pendingShots() {
+  const all = await tx('readonly', s => s.getAll());
+  return all.filter(x => x.event === slug).sort((a, b) => a.at - b.at);
+}
+
 export function newClientId() {
   const b = crypto.getRandomValues(new Uint8Array(12));
   return btoa(String.fromCharCode(...b)).replace(/[+/=]/g, c => ({ '+': '-', '/': '_', '=': '' }[c]));

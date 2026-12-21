@@ -27,7 +27,8 @@ export function canSeeAlbum(event, role, now = Date.now()) {
 export function canSeePhoto(event, photo, { role, guestId }, now = Date.now()) {
   if (role === 'admin') return true;
   if (photo.deleted) return false;
-  if (guestId && photo.guest_id === guestId && canSeeOwnRoll(event, now)) return true;
+  // a guest can always open their own frames (before developing the phone shows them as negatives)
+  if (guestId && photo.guest_id === guestId) return true;
   return canSeeAlbum(event, role, now);
 }
 

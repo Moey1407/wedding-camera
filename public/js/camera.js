@@ -1,12 +1,14 @@
 // The night: a still window in a film gate. Press, and the film winds on behind it.
 import { h, mount, plural } from './dom.js';
 import * as queue from './queue.js';
+import { openReel } from './reel.js';
+import { api } from './api.js';
 
 const MAX_EDGE = 2048, QUALITY = 0.85;
 const inAppBrowser = /Instagram|FBAN|FBAV|Line\/|Snapchat|TikTok|WhatsApp/i.test(navigator.userAgent);
 const canLive = !inAppBrowser && !!navigator.mediaDevices?.getUserMedia;
 
-export function cameraView({ event, left, onDone, tabs }) {
+export function cameraView({ event, left, negative = true, onDone, tabs }) {
   let frame = event.frames - left + 1, facing = 'environment', stream = null, flashOn = true, rolling = null;
 
   const video = h('video', { playsinline: true, muted: true, autoplay: true, 'aria-label': 'Camera view' });
@@ -20,7 +22,11 @@ export function cameraView({ event, left, onDone, tabs }) {
   const now = h('span', {}, String(left)), next = h('span', {}, String(left - 1));
   const drum = h('div', {}, now, next);
   const shutter = h('button', { class: 'shutter', type: 'button', 'aria-label': 'Take a photo' }, h('i'));
-  const last = h('div', { class: 'last', 'aria-hidden': 'true' });
+  // the last frame, small; tap it for the whole roll as a strip of film
+  const last = h('button', { type: 'button', class: `last${negative ? ' negative' : ''}${left >= event.frames ? ' empty' : ''}`, 'aria-label': 'Your roll', onclick: () => {
+    stop();
+    openReel({ event, onClose: () => { if (mode === 'live') start(); } });
+  } });
   const pending = h('p', { class: 'pending', role: 'status' });
   const flashBtn = h('button', { type: 'button', hidden: true, 'aria-pressed': 'true', onclick: () => { flashOn = !flashOn; flashBtn.setAttribute('aria-pressed', flashOn); flashBtn.textContent = flashOn ? 'flash on' : 'flash off'; } }, 'flash on');
   const flipBtn = h('button', { type: 'button', onclick: flip, hidden: true }, 'selfie');
@@ -118,6 +124,7 @@ export function cameraView({ event, left, onDone, tabs }) {
     if (!blob || left <= 0) return;
     queue.add(blob);
     last.style.backgroundImage = `url(${URL.createObjectURL(blob)})`;
+    last.classList.remove('empty');
     rollCounter(left, left - 1);
     left -= 1; frame += 1;
     place();
@@ -163,6 +170,8 @@ export function cameraView({ event, left, onDone, tabs }) {
   addEventListener('resize', () => view.isConnected && layout());
   if (left <= 0) shutter.disabled = true;
   layout();
+  // show the newest frame already on the server in the little window
+  if (left < event.frames) api.reel().then(r => { const f = r.frames.at(-1); if (f && !last.style.backgroundImage) last.style.backgroundImage = `url(${api.photoUrl(f.id)})`; }).catch(() => {});
   // if the camera was allowed before, open the lens straight away
   if (canLive) navigator.permissions?.query({ name: 'camera' }).then(p => p.state === 'granted' && open(), () => {});
 }

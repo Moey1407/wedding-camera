@@ -33,3 +33,12 @@
 - [x] Every QR style scan-tested with ZXing and jsQR at four sizes
 - [x] Fixed: counter could count a photo twice while the queue was uploading after a reload
 - [ ] Test Names QR with real phones (iPhone camera, Android Google Lens, WhatsApp scanner)
+
+## Round 3
+- [x] Tap the little frame by the shutter: your roll slides up as a film strip you swipe; negatives until it develops; tap a frame to hold it
+- [x] Guests can always open their own frames (server rule + test)
+- [x] Couple portal: tonight row (guests, frames shot, rolls finished, frames left), develop date and time, Develop now
+- [x] Card design saved with the wedding (migration 0002), flowers None / Corners / All round, glass edge when flowers are on
+- [x] Pressed-flower illustrations (rose, lavender, forget-me-not, daisy, baby's breath, leaf sprig) on welcome, card and contact sheet
+- [ ] Replace illustrations with museum scans (needs commons.wikimedia.org allowed) and later Mo's own pressings
+- [ ] Note on the back of your roll, newspaper export, colour presets, shot list, keep/hide swipe, canister at frame 27

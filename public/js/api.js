@@ -15,6 +15,7 @@ export const api = {
   state: () => call(''),
   join: name => send('POST', '/join', { name }),
   roll: () => call('/roll'),
+  reel: () => call('/reel'),
   circle: ids => send('PUT', '/circles', { ids }),
   album: q => call(`/album?q=${encodeURIComponent(q || '')}`),
   photoUrl: id => `${base}/photo/${encodeURIComponent(id)}`,

@@ -5,6 +5,7 @@ import * as queue from './queue.js';
 import { cameraView } from './camera.js';
 import { sheetView } from './sheet.js';
 import { albumView } from './album.js';
+import { pressedArt } from './flowers.js';
 
 const sub = location.pathname.split('/')[3] || '';
 
@@ -27,6 +28,8 @@ function joinView(event) {
   const reel = h('div', { class: 'reel', 'aria-hidden': 'true' }, h('div', { class: 'reel-run' },
     [0, 1].flatMap(() => Array.from({ length: event.frames }, (_, i) =>
       h('div', { class: 'reel-frame' }, h('b', {}, `${i + 1} ▸ ${i + 1}A`), h('i', {}, `${event.monogram} 400`))))));
+  // a small pressing tucked into the top corner, as if left between the pages
+  const blooms = h('div', { class: 'join-blooms', 'aria-hidden': 'true' }, pressedArt(220, 220, [{ x: 222, y: -6, angle: 122, seed: 11, scale: 1.25 }]));
   const form = h('form', { class: 'view join', onsubmit: async e => {
     e.preventDefault(); go.disabled = true;
     try {
@@ -36,6 +39,7 @@ function joinView(event) {
       route();
     } catch (err) { go.disabled = false; form.classList.remove('leave'); msg.textContent = `Couldn’t join: ${err.message}`; }
   } },
+    blooms,
     h('div', { class: 'names' }, h('h1', { class: 'display', 'aria-label': `${event.nameA} and ${event.nameB}` },
       h('span', { class: 'line', 'aria-hidden': 'true' }, letters(event.nameA, 0)),
       h('span', { class: 'and', 'aria-hidden': 'true' }, h('span', { class: 'amp' }, letters('&', event.nameA.length)), ' ', letters(event.nameB, event.nameA.length + 1)))),
@@ -82,7 +86,7 @@ export async function route() {
     return true;
   };
   if (want === 'roll' && state.ownRoll) return (await showRoll()) || sealedView(state);
-  if (state.canShoot) return cameraView({ event, left, onDone: route, tabs: tabsFor(state, 'camera') });
+  if (state.canShoot) return cameraView({ event, left, negative: !state.ownRoll, onDone: route, tabs: tabsFor(state, 'camera') });
   if (state.ownRoll) return (await showRoll()) || sealedView(state);
   return sealedView(state);
 }

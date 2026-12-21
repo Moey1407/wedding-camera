@@ -65,6 +65,7 @@ export function publicEvent(e) {
   return {
     id: e.id, nameA: e.name_a, nameB: e.name_b, monogram: e.monogram, developAt: e.develop_at,
     developMode: e.develop_mode, filmLook: !!e.film_look, dateStamp: !!e.date_stamp,
-    album: e.album, ownRoll: e.own_roll, frames: e.frames
+    album: e.album, ownRoll: e.own_roll, frames: e.frames,
+    cardStyle: (() => { try { return JSON.parse(e.card_style || 'null'); } catch { return null; } })()
   };
 }

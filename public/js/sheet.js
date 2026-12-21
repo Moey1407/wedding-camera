@@ -1,4 +1,5 @@
 // The morning: your roll as a contact sheet. Circle your best three with a grease pencil.
+import { pressedArt } from './flowers.js';
 import { h, mount, clock } from './dom.js';
 import { api } from './api.js';
 import { viewer } from './viewer.js';
@@ -21,7 +22,8 @@ export function sheetView({ event, frames, tabs }) {
     return h('div', { class: 'cell' }, h('b', {}, `${f.frame} ▸ ${f.frame}A`),
       h('img', { src: api.photoUrl(f.id), alt: `Frame ${f.frame}`, 'data-id': f.id, loading: 'lazy', decoding: 'async', class: event.filmLook ? 'film-look' : '', draggable: 'false' }));
   });
-  const sheet = h('div', { class: 'sheet' }, h('div', { class: 'grid' }, cells), ink);
+  const sheet = h('div', { class: 'sheet' }, h('div', { class: 'grid' }, cells), ink,
+    h('div', { class: 'sheet-blooms', 'aria-hidden': 'true' }, pressedArt(160, 160, [{ x: 154, y: 154, angle: -135, seed: 5, scale: .62 }])));
 
   const view = h('section', { class: 'view' },
     h('div', { class: 'sheet-head' }, h('h1', {}, 'Your roll'), tally),

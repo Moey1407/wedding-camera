@@ -3,6 +3,7 @@
 import { h, mount, clock, day, plural } from './dom.js';
 import { api, slug } from './api.js';
 import { qrSvg, qrPng, DOTS, SHAPES, FILLS, INKS } from './qr.js';
+import { pressedArt } from './flowers.js';
 
 const key = decodeURIComponent(location.hash.slice(1));
 const admin = api.admin(key);
@@ -38,13 +39,40 @@ async function load() {
   const guestLink = `${location.origin}/e/${slug}`;
   const photos = h('div', { class: 'photos' });
 
+  // tonight, at a glance
+  const left = stats.guests * event.frames - stats.photos;
+  const tonight = h('dl', { class: 'tonight' }, [
+    [stats.guests, 'guests joined'], [stats.photos, 'frames shot'], [stats.finished, 'rolls finished'], [left, 'frames left in the room']
+  ].map(([n, label]) => h('div', {}, h('dt', {}, label), h('dd', {}, String(n)))));
+
+  // the morning reveal: when, or right now
+  const pad = n => String(n).padStart(2, '0');
+  const local = iso => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const when = h('input', { type: 'datetime-local', class: 'field when', value: local(event.developAt), 'aria-label': 'Develop date and time' });
+  const whenLine = h('p', { class: 'small' });
+  const showWhen = () => { whenLine.textContent = event.developMode === 'instant' ? 'Photos are developing as guests take them.' : Date.parse(event.developAt) <= Date.now() ? 'Developed. Guests can see their rolls.' : `Develops ${day(event.developAt)}.`; };
+  showWhen();
+  const now = h('button', { type: 'button', class: 'btn ghost' }, 'Develop now');
+  now.addEventListener('click', async () => {
+    if (now.dataset.sure !== '1') { now.dataset.sure = '1'; now.textContent = 'Everyone’s rolls open. Tap again'; return; }
+    try { const r = await admin.save({ developNow: true }); event.developAt = r.developAt; event.developMode = 'later'; when.value = local(r.developAt); showWhen(); now.textContent = 'Developed'; now.disabled = true; }
+    catch (err) { status.textContent = `Couldn’t develop: ${err.message}`; }
+  });
+  when.addEventListener('change', async () => {
+    const iso = new Date(when.value).toISOString();
+    try { await admin.save({ developAt: iso }); event.developAt = iso; showWhen(); status.textContent = 'Saved the develop time.'; }
+    catch (err) { status.textContent = `Couldn’t save: ${err.message}`; }
+  });
+  const reveal = h('div', { class: 'reveal' }, h('div', {}, h('b', {}, 'The morning reveal'), whenLine), h('div', { class: 'reveal-do' }, when, now));
+
   mount(h('div', { class: 'view couple' },
     h('section', {},
-      h('h1', {}, `${event.nameA} & ${event.nameB}`),
-      h('p', { class: 'small' }, `${plural(stats.guests, 'guest')} joined · ${plural(stats.photos, 'photo')} · ${event.developMode === 'instant' ? 'photos develop instantly' : `photos develop ${day(event.developAt)}`}`),
+      h('h1', { class: 'display' }, h('span', { class: 'line' }, event.nameA), h('span', { class: 'and' }, h('span', { class: 'amp' }, '&'), ` ${event.nameB}`)),
+      tonight,
+      reveal,
       h('h2', {}, 'Settings'), rows, status,
       h('h2', {}, 'Every photo'), h('p', { class: 'small' }, 'You see everything, before anyone else. Delete anything that shouldn’t be shared.'), photos),
-    tableCard(event, guestLink)));
+    tableCard(event, guestLink, status)));
 
   const { photos: list } = await admin.album();
   photos.replaceChildren(...list.map(p => {
@@ -62,13 +90,28 @@ async function load() {
 load();
 
 // The table card: the couple styles the QR code, sees it live, and downloads or prints it.
-function tableCard(event, link) {
-  const saved = (() => { try { return JSON.parse(localStorage.getItem(`qr:${slug}`)) || {}; } catch { return {}; } })();
-  const style = { dots: 'round', shape: 'circle', fill: 'full', initials: event.monogram, ink: INKS[0][0], ...saved, names: [event.nameA, `& ${event.nameB}`] };
+function tableCard(event, link, status) {
+  const blooms = h('div', { class: 'blooms', 'aria-hidden': 'true' });
+  // the design lives with the wedding, so both of you (and any device) print the same card
+  const style = { dots: 'round', shape: 'circle', fill: 'full', initials: event.monogram, ink: INKS[0][0], flowers: 'corner', ...(event.cardStyle || {}), names: [event.nameA, `& ${event.nameB}`] };
+  let saving = null;
+  const persist = () => {
+    clearTimeout(saving);
+    saving = setTimeout(() => admin.save({ cardStyle: style }).catch(err => { status.textContent = `Couldn’t save the card: ${err.message}`; }), 400);
+  };
   const code = h('div', { class: 'qr' });
+  const card = h('div', { class: 'card' }, blooms,
+    h('span', { class: 'display' }, h('span', { class: 'line' }, event.nameA), h('span', { class: 'and' }, h('span', { class: 'amp' }, '&'), ` ${event.nameB}`)),
+    code,
+    h('span', { class: 'card-line' }, `Scan for your camera. ${event.frames} frames.`));
   const draw = () => {
     code.replaceChildren(qrSvg(link, style));
-    try { localStorage.setItem(`qr:${slug}`, JSON.stringify(style)); } catch { /* private mode: the choice just isn't remembered */ }
+    card.classList.toggle('glass', style.flowers !== 'none');
+    // flowers placed for the card's real size, tucked into the corners clear of the code
+    const w = card.clientWidth || 340, ht = card.clientHeight || 440;
+    blooms.replaceChildren(...(style.flowers === 'none' ? [] : [pressedArt(w, ht, style.flowers === 'wreath'
+      ? [{ x: 4, y: ht - 4, angle: -50, seed: 3, scale: .95 }, { x: w - 4, y: 4, angle: 130, seed: 11, scale: .85 }, { x: w - 2, y: ht - 6, angle: -125, seed: 9, scale: .7 }, { x: 2, y: 6, angle: 40, seed: 5, scale: .65 }]
+      : [{ x: 4, y: ht - 4, angle: -50, seed: 3, scale: 1 }, { x: w - 4, y: 4, angle: 130, seed: 11, scale: .85 }])]));
   };
   const choice = (title, key, opts) => {
     const seg = h('div', { class: 'seg', role: 'group', 'aria-label': title }, opts.map(([value, label]) =>
@@ -77,6 +120,7 @@ function tableCard(event, link) {
         seg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(opts[i][0] === value)));
         draw();
         sync();
+        persist();
       } }, label)));
     return h('div', { class: 'pick' }, h('b', {}, title), seg);
   };
@@ -90,17 +134,16 @@ function tableCard(event, link) {
   const sync = () => { middle.hidden = style.dots === 'names'; filler.hidden = style.shape === 'square' || style.dots === 'names'; };
   sync();
   Promise.all([document.fonts.load('10px Gloock'), document.fonts.load('italic 10px Newsreader')]).then(draw, draw);
+  new ResizeObserver(() => style.flowers !== 'none' && draw()).observe(card);
   return h('aside', { class: 'designer' },
-    h('div', { class: 'card' },
-      h('span', { class: 'display' }, h('span', { class: 'line' }, event.nameA), h('span', { class: 'and' }, h('span', { class: 'amp' }, '&'), ` ${event.nameB}`)),
-      code,
-      h('span', {}, `Scan for your camera. ${event.frames} frames.`)),
+    card,
     h('div', { class: 'picks' },
       choice('Dots', 'dots', DOTS),
       choice('Shape', 'shape', SHAPES),
       filler,
       middle,
-      choice('Ink', 'ink', INKS)),
+      choice('Ink', 'ink', INKS),
+      choice('Flowers', 'flowers', [['none', 'None'], ['corner', 'Corners'], ['wreath', 'All round']])),
     h('div', { class: 'saves' },
       h('button', { class: 'btn', type: 'button', onclick: () => window.print() }, 'Print table cards'),
       h('button', { class: 'btn ghost', type: 'button', onclick: async () => save(await qrPng(link, style), 'png') }, 'Download PNG'),

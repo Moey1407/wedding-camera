@@ -23,7 +23,8 @@ describe('album', () => {
 
 describe('photos', () => {
   const p = { guest_id: 'g1', deleted: 0 };
-  it('owner sees own frame once the roll opens', () => { expect(canSeePhoto(ev(), p, { role: 'guest', guestId: 'g1' }, before)).toBe(false); expect(canSeePhoto(ev(), p, { role: 'guest', guestId: 'g1' }, after)).toBe(true); });
+  it('owner can always open their own frame (shown as a negative before developing)', () => { expect(canSeePhoto(ev(), p, { role: 'guest', guestId: 'g1' }, before)).toBe(true); expect(canSeePhoto(ev(), p, { role: 'guest', guestId: 'g1' }, after)).toBe(true); });
+  it('another guest cannot open it before developing, even with the album open to guests', () => expect(canSeePhoto(ev(), p, { role: 'guest', guestId: 'g2' }, before)).toBe(false));
   it('deleted photos are gone for guests, not the couple', () => { expect(canSeePhoto(ev(), { ...p, deleted: 1 }, { role: 'guest', guestId: 'g1' }, after)).toBe(false); expect(canSeePhoto(ev(), { ...p, deleted: 1 }, { role: 'admin' }, after)).toBe(true); });
   it('another guest only through the album', () => expect(canSeePhoto(ev({ album: 'couple' }), p, { role: 'guest', guestId: 'g2' }, after)).toBe(false));
 });
