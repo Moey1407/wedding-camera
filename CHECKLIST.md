@@ -23,3 +23,13 @@
 - [ ] Privacy notice page (POPIA) and a way for a guest to delete their own photos
 - [ ] Real-phone tests: iPhone Safari, Android Chrome, in-app browsers, dark room
 - [ ] Deploy: domain + Cloudflare account (Mo)
+
+## Round 2 (after first phone test)
+- [x] Sage welcome: names set letter by letter, film roll turning, page winds away into the camera
+- [x] Camera body in deep sage; browser bars tinted per screen
+- [x] No "camera is blocked" screen: lens cap until first press, iris opens; refused camera falls back to the phone's camera on the same button
+- [x] Home-screen icon and app manifest
+- [x] QR table cards: Names / Square / Round / Petal dots, Square / Circle / Arch shapes, initials, two inks; print, PNG, SVG
+- [x] Every QR style scan-tested with ZXing and jsQR at four sizes
+- [x] Fixed: counter could count a photo twice while the queue was uploading after a reload
+- [ ] Test Names QR with real phones (iPhone camera, Android Google Lens, WhatsApp scanner)

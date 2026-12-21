@@ -8,11 +8,28 @@
 .seg { display: flex; border: 1px solid #C9D0C3; border-radius: 10px; overflow: hidden; }
 .seg button { border: 0; background: none; padding: 0 var(--s3); min-height: 44px; font-size: 15px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.designer { display: flex; flex-direction: column; gap: var(--s4); }
+@media (min-width: 900px) { .designer { position: sticky; top: var(--s5); } }
 .card { background: var(--sage); border-radius: 4px; padding: var(--s6) var(--s5); text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--s4); box-shadow: 0 18px 30px rgba(31, 42, 32, .18); }
 .card .display { font-size: 34px; }
-.card .link { font-size: 14px; word-break: break-all; background: var(--paper); padding: var(--s2) var(--s3); border-radius: 6px; }
+.qr { width: min(240px, 70%); }
+.qr svg { display: block; width: 100%; height: auto; }
+.picks { display: grid; gap: var(--s3); }
+.pick { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
+.pick b { font-weight: 500; }
+.saves { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.saves .btn:first-child { grid-column: 1 / -1; }
+@media print {
+  @page { size: A6; margin: 0; }
+  body { background: #fff; }
+  .couple > section, .picks, .saves, .designer > p { display: none !important; }
+  .couple { display: block; padding: 0; max-width: none; }
+  .card { box-shadow: none; border-radius: 0; min-height: 100vh; justify-content: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .qr { width: 55mm; }
+}
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .photos figure { margin: 0; position: relative; }
 .photos img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #ddd; }
 .photos figcaption { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
 .photos figcaption button { border: 0; background: none; color: #8a2f1e; min-height: 44px; padding: 0 0 0 var(--s2); cursor: pointer; font-size: 13px; }
+.pick[hidden] { display: none; }

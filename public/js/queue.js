@@ -26,9 +26,11 @@ const listeners = new Set();
 export const onChange = fn => listeners.add(fn);
 const changed = async () => { const n = await pendingCount(); listeners.forEach(fn => fn(n)); };
 
-export async function pendingCount() {
+/** Shots still on this phone; pass the ids the server already has so an upload in flight isn't counted twice. */
+export async function pendingCount(sent = []) {
   const all = await tx('readonly', s => s.getAll());
-  return all.filter(x => x.event === slug).length;
+  const have = new Set(sent);
+  return all.filter(x => x.event === slug && !have.has(x.cid)).length;
 }
 
 export function newClientId() {

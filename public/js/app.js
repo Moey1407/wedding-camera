@@ -18,19 +18,33 @@ function tabsFor(state, current) {
     h('a', { href: `/e/${slug}/${to}`, 'aria-current': to === current ? 'page' : false, onclick: e => { e.preventDefault(); history.pushState(null, '', `/e/${slug}/${to}`); route(); } }, label)));
 }
 
+// The welcome: their names set letter by letter over a roll of film that's already turning.
+// Taking the camera winds the roll on and slides the page away into the camera.
 function joinView(event) {
   const name = h('input', { class: 'field', id: 'name', name: 'given-name', autocomplete: 'given-name', maxlength: 40, placeholder: 'Your first name (optional)', 'aria-label': 'Your first name, optional' });
   const go = h('button', { class: 'btn', type: 'submit' }, 'Take your camera');
+  const letters = (text, from) => [...text].map((ch, i) => h('span', { class: 'ch', style: `--i:${from + i}` }, ch === ' ' ? '\u00a0' : ch));
+  const reel = h('div', { class: 'reel', 'aria-hidden': 'true' }, h('div', { class: 'reel-run' },
+    [0, 1].flatMap(() => Array.from({ length: event.frames }, (_, i) =>
+      h('div', { class: 'reel-frame' }, h('b', {}, `${i + 1} ▸ ${i + 1}A`), h('i', {}, `${event.monogram} 400`))))));
   const form = h('form', { class: 'view join', onsubmit: async e => {
     e.preventDefault(); go.disabled = true;
-    try { await api.join(name.value); route(); } catch (err) { go.disabled = false; msg.textContent = `Couldn’t join: ${err.message}`; }
+    try {
+      await api.join(name.value);
+      form.classList.add('leave');
+      await new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520));
+      route();
+    } catch (err) { go.disabled = false; form.classList.remove('leave'); msg.textContent = `Couldn’t join: ${err.message}`; }
   } },
-    h('div', { class: 'names' }, h('h1', { class: 'display' }, event.nameA, h('span', { class: 'and' }, `& ${event.nameB}`))),
-    h('p', { class: 'lede' }, `A camera for tonight. ${event.frames} frames, developed ${event.developMode === 'instant' ? 'as you go' : day(event.developAt)}.`),
-    h('div', { class: 'push stack' }, h('label', {}, name, h('span', { class: 'small' }, 'So you can find your photos later.')), go,
+    h('div', { class: 'names' }, h('h1', { class: 'display', 'aria-label': `${event.nameA} and ${event.nameB}` },
+      h('span', { class: 'line', 'aria-hidden': 'true' }, letters(event.nameA, 0)),
+      h('span', { class: 'and', 'aria-hidden': 'true' }, letters(`& ${event.nameB}`, event.nameA.length + 2)))),
+    h('p', { class: 'lede rise', style: '--d:900ms' }, `A camera for tonight. ${event.frames} frames, developed ${event.developMode === 'instant' ? 'as you go' : day(event.developAt)}.`),
+    reel,
+    h('div', { class: 'push stack rise', style: '--d:1100ms' }, h('label', {}, name, h('span', { class: 'small' }, 'So you can find your photos later.')), go,
       h('p', { class: 'small', id: 'msg' }, `Your photos go to ${event.nameA} and ${event.nameB}. Ask them to delete any of yours.`)));
   const msg = form.querySelector('#msg');
-  mount(form);
+  mount(form, { tone: 'sage' });
 }
 
 function sealedView(state) {
@@ -39,7 +53,7 @@ function sealedView(state) {
     h('span', { class: 'mono' }, e.monogram),
     h('h1', { class: 'display' }, state.me?.left === 0 ? 'Your roll is sealed' : 'Waiting to develop'),
     h('p', { class: 'lede', style: 'margin-inline:auto' }, `It opens ${day(e.developAt)}. ${e.nameA} and ${e.nameB} see theirs first.`),
-    tabsFor(state, '')), { dark: true });
+    tabsFor(state, '')), { tone: 'dark' });
 }
 
 function errorView(text) {
@@ -59,7 +73,7 @@ export async function route() {
   if (!me) return state.album && want === 'album' ? albumView({ event, tabs: null }) : joinView(event);
   if (want === 'album' && state.album) return albumView({ event, tabs: tabsFor(state, 'album') });
 
-  const left = Math.max(0, me.left - await queue.pendingCount());
+  const left = Math.max(0, me.left - await queue.pendingCount(me.sent));
   state.canShoot = left > 0 && (event.developMode === 'instant' || !state.developed);
   const showRoll = async () => {
     const roll = await api.roll();

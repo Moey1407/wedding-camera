@@ -11,13 +11,17 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "vitest": "^3.2.7"
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0",
+    "vitest": "^3.2.7",
+    "zxing-wasm": "^3.1.9"
   },
   "private": true,
   "dependencies": {
-    "wrangler": "4.176.0",
     "@fontsource/gloock": "^5.3.1",
-    "@fontsource/newsreader": "^5.3.1"
+    "@fontsource/newsreader": "^5.3.1",
+    "qrcode-generator": "^2.0.4",
+    "wrangler": "4.176.0"
   },
   "engines": {
     "node": ">=22.19"

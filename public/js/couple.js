@@ -2,6 +2,7 @@
 // The secret key lives in the link's #fragment, which browsers never send to the server or in referrers.
 import { h, mount, clock, day, plural } from './dom.js';
 import { api, slug } from './api.js';
+import { qrSvg, qrPng, DOTS, SHAPES, INKS } from './qr.js';
 
 const key = decodeURIComponent(location.hash.slice(1));
 const admin = api.admin(key);
@@ -43,11 +44,7 @@ async function load() {
       h('p', { class: 'small' }, `${plural(stats.guests, 'guest')} joined · ${plural(stats.photos, 'photo')} · ${event.developMode === 'instant' ? 'photos develop instantly' : `photos develop ${day(event.developAt)}`}`),
       h('h2', {}, 'Settings'), rows, status,
       h('h2', {}, 'Every photo'), h('p', { class: 'small' }, 'You see everything, before anyone else. Delete anything that shouldn’t be shared.'), photos),
-    h('aside', { class: 'card' },
-      h('span', { class: 'display' }, event.nameA, h('span', { class: 'and' }, `& ${event.nameB}`)),
-      h('span', {}, `Scan for your camera. ${event.frames} frames.`),
-      h('span', { class: 'link' }, guestLink),
-      h('span', { class: 'small', style: 'color:var(--ink)' }, 'Printable cards with the QR code come next.'))));
+    tableCard(event, guestLink)));
 
   const { photos: list } = await admin.album();
   photos.replaceChildren(...list.map(p => {
@@ -63,3 +60,47 @@ async function load() {
 }
 
 load();
+
+// The table card: the couple styles the QR code, sees it live, and downloads or prints it.
+function tableCard(event, link) {
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(`qr:${slug}`)) || {}; } catch { return {}; } })();
+  const style = { dots: 'names', shape: 'arch', initials: event.monogram, ink: INKS[0][0], ...saved, names: [event.nameA, `& ${event.nameB}`] };
+  const code = h('div', { class: 'qr' });
+  const draw = () => {
+    code.replaceChildren(qrSvg(link, style));
+    try { localStorage.setItem(`qr:${slug}`, JSON.stringify(style)); } catch { /* private mode: the choice just isn't remembered */ }
+  };
+  const choice = (title, key, opts) => {
+    const seg = h('div', { class: 'seg', role: 'group', 'aria-label': title }, opts.map(([value, label]) =>
+      h('button', { type: 'button', 'aria-pressed': String(style[key] === value), onclick: () => {
+        style[key] = value;
+        seg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(opts[i][0] === value)));
+        draw();
+        if (key === 'dots') middle.hidden = value === 'names';
+      } }, label)));
+    return h('div', { class: 'pick' }, h('b', {}, title), seg);
+  };
+  const save = async (blob, ext) => {
+    const a = h('a', { href: URL.createObjectURL(blob), download: `${slug}-table-card.${ext}` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  const middle = choice('Middle', 'initials', [[event.monogram, event.monogram], ['', 'Nothing']]);
+  middle.hidden = style.dots === 'names';
+  document.fonts.load('10px Gloock').then(draw, draw);
+  return h('aside', { class: 'designer' },
+    h('div', { class: 'card' },
+      h('span', { class: 'display' }, event.nameA, h('span', { class: 'and' }, `& ${event.nameB}`)),
+      code,
+      h('span', {}, `Scan for your camera. ${event.frames} frames.`)),
+    h('div', { class: 'picks' },
+      choice('Dots', 'dots', DOTS),
+      choice('Shape', 'shape', SHAPES),
+      middle,
+      choice('Ink', 'ink', INKS)),
+    h('div', { class: 'saves' },
+      h('button', { class: 'btn', type: 'button', onclick: () => window.print() }, 'Print table cards'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: async () => save(await qrPng(link, style), 'png') }, 'Download PNG'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => save(new Blob([new XMLSerializer().serializeToString(qrSvg(link, style))], { type: 'image/svg+xml' }), 'svg') }, 'Download SVG')),
+    h('p', { class: 'small' }, 'Every style is tested to scan. Print the code at least 4 cm wide.'));
+}

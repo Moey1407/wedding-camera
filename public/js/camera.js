@@ -4,6 +4,7 @@ import * as queue from './queue.js';
 
 const MAX_EDGE = 2048, QUALITY = 0.85;
 const inAppBrowser = /Instagram|FBAN|FBAV|Line\/|Snapchat|TikTok|WhatsApp/i.test(navigator.userAgent);
+const canLive = !inAppBrowser && !!navigator.mediaDevices?.getUserMedia;
 
 export function cameraView({ event, left, onDone, tabs }) {
   let frame = event.frames - left + 1, facing = 'environment', stream = null, flashOn = true, rolling = null;
@@ -12,7 +13,9 @@ export function cameraView({ event, left, onDone, tabs }) {
   const blink = h('div', { class: 'blink' });
   const flash = h('div', { class: 'screenflash' });
   const track = h('div', { class: 'track' });
-  const gate = h('div', { class: 'gate' }, video, blink);
+  // the lens cap: the couple's monogram on black until the first press opens the lens
+  const cap = h('div', { class: 'cap', 'aria-hidden': 'true' }, h('span', {}, event.monogram));
+  const gate = h('div', { class: 'gate' }, video, cap, blink);
   const film = h('div', { class: 'film still' }, h('div', { class: 'holes t' }), h('div', { class: 'holes b' }), track, gate);
   const now = h('span', {}, String(left)), next = h('span', {}, String(left - 1));
   const drum = h('div', {}, now, next);
@@ -20,14 +23,15 @@ export function cameraView({ event, left, onDone, tabs }) {
   const last = h('div', { class: 'last', 'aria-hidden': 'true' });
   const pending = h('p', { class: 'pending', role: 'status' });
   const flashBtn = h('button', { type: 'button', hidden: true, 'aria-pressed': 'true', onclick: () => { flashOn = !flashOn; flashBtn.setAttribute('aria-pressed', flashOn); flashBtn.textContent = flashOn ? 'flash on' : 'flash off'; } }, 'flash on');
-  const flipBtn = h('button', { type: 'button', onclick: flip }, 'selfie');
+  const flipBtn = h('button', { type: 'button', onclick: flip, hidden: true }, 'selfie');
 
   const view = h('section', { class: 'view cam' },
     h('div', { class: 'bar' }, h('span', { class: 'mono' }, event.monogram), h('span', {}, flashBtn, flipBtn)),
     film,
     h('div', { class: 'ctl' }, h('div', { class: 'count' }, h('div', { class: 'drum' }, drum), h('small', {}, 'left')), shutter, last),
     pending, tabs, flash);
-  mount(view, { dark: true });
+  mount(view, { tone: 'dark' });
+  if (canLive) view.classList.add('capped');
 
   // the film: one frame per exposure, one gate-width apart, with the edge numbers printed on it
   let pitch = 0;
@@ -54,32 +58,37 @@ export function cameraView({ event, left, onDone, tabs }) {
     rolling = setTimeout(() => { now.textContent = to; drum.classList.remove('roll'); }, 160);
   }
 
+  // The lens opens on the first press, because phones only trust camera requests that come from a tap.
+  // If the camera is refused (or this is an app's built-in browser) the shutter quietly opens the
+  // phone's own camera instead: no error screen, the same 27 frames.
+  let mode = canLive ? 'capped' : 'native', opening = null;
+  const allowed = canLive && navigator.permissions ? navigator.permissions.query({ name: 'camera' }).then(p => p.state === 'granted', () => false) : Promise.resolve(false);
   async function start() {
-    stop();
+    if (mode === 'native') return false;
+    if (stream) return true;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+      if (!view.isConnected || document.hidden) { stop(); return false; }
       video.srcObject = stream;
       video.classList.toggle('mirror', facing === 'user');
       flashBtn.hidden = facing !== 'user';
+      flipBtn.hidden = false;
+      await video.play().catch(() => {});
+      if (mode !== 'live') { mode = 'live'; gate.classList.add('open'); view.classList.remove('capped'); }
+      return true;
     } catch {
-      fallback();
+      mode = 'native';
+      flipBtn.hidden = true;
+      view.classList.remove('capped');
+      return false;
     }
   }
+  const open = () => (opening ||= start().finally(() => { opening = null; }));
   function stop() { stream?.getTracks().forEach(t => t.stop()); stream = null; }
-  function flip() { facing = facing === 'user' ? 'environment' : 'user'; flipBtn.textContent = facing === 'user' ? 'back camera' : 'selfie'; start(); }
+  function flip() { facing = facing === 'user' ? 'environment' : 'user'; flipBtn.textContent = facing === 'user' ? 'back camera' : 'selfie'; stop(); start(); }
 
-  // in-app browsers and refused permissions: the phone's own camera app still works through a file picker
   const picker = h('input', { type: 'file', accept: 'image/jpeg,image/*', capture: 'environment', hidden: true, onchange: () => { const f = picker.files[0]; if (f) takeFile(f); picker.value = ''; } });
-  function fallback() {
-    gate.replaceChildren(h('div', { class: 'fallback' },
-      h('p', { class: 'mono' }, inAppBrowser ? 'Open this in Safari or Chrome' : 'The camera is blocked'),
-      h('p', { class: 'small', style: 'color:var(--night-muted)' }, inAppBrowser
-        ? 'This app’s built-in browser won’t show a live camera. Use the menu to open in your browser, or take photos with your phone’s camera below.'
-        : 'Allow the camera in your browser settings and reload, or take photos with your phone’s camera below.'),
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => picker.click() }, 'Use my phone’s camera'),
-      picker));
-    shutter.onpointerdown = e => { e.preventDefault(); picker.click(); };
-  }
+  gate.append(picker);
 
   /** Grab exactly what the window shows, at up to 2048 px on the long side. */
   async function capture() {
@@ -125,19 +134,32 @@ export function cameraView({ event, left, onDone, tabs }) {
     spend(await capture());
   }
 
-  shutter.addEventListener('pointerdown', e => { if (!stream) return; e.preventDefault(); shutter.classList.add('down'); shoot(); });
+  async function press() {
+    if (left <= 0) return;
+    if (mode === 'native') return picker.click();
+    if (mode === 'capped') {
+      // the first press opens the lens (if the camera was allowed before, it opens by itself and this
+      // press takes the photo); if the camera is refused, this same tap opens the phone's camera
+      const allowedBefore = await allowed;
+      if (!(await open())) return mode === 'native' && picker.click();
+      if (!allowedBefore) return;
+    }
+    if (stream) shoot();
+  }
+  shutter.addEventListener('pointerdown', e => { e.preventDefault(); shutter.classList.add('down'); press(); });
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) shutter.addEventListener(t, () => shutter.classList.remove('down'));
-  shutter.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && stream) { e.preventDefault(); shoot(); } });
+  shutter.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(); } });
 
   const showPending = n => { pending.textContent = n ? `${plural(n, 'frame')} waiting for signal` : ''; };
   queue.onChange(showPending);
   queue.pendingCount().then(showPending);
   document.addEventListener('visibilitychange', function vis() {
     if (!view.isConnected) { stop(); return document.removeEventListener('visibilitychange', vis); }
-    document.hidden ? stop() : start();
+    if (document.hidden) stop(); else if (mode === 'live') start();
   });
   addEventListener('resize', () => view.isConnected && layout());
   if (left <= 0) shutter.disabled = true;
   layout();
-  start();
+  // if the camera was allowed before, open the lens straight away
+  allowed.then(yes => yes && open());
 }

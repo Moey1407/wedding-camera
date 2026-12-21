@@ -15,8 +15,13 @@ export function h(tag, props = {}, ...kids) {
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
-export function mount(view, { dark = false } = {}) {
-  document.body.classList.toggle('dark', dark);
+// each screen tints the phone's browser bars to match, so the page feels like an app
+const TONES = { paper: '#FAFAF6', dark: '#2B3A2D', sage: '#B5C4AA' };
+export function mount(view, { tone = 'paper', dark = false } = {}) {
+  if (dark) tone = 'dark';
+  document.body.classList.toggle('dark', tone === 'dark');
+  document.body.classList.toggle('sage', tone === 'sage');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', TONES[tone]);
   const app = document.getElementById('app');
   app.replaceChildren(view);
   return view;

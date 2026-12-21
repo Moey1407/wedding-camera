@@ -1,0 +1,12 @@
+{
+  "name": "Wedding camera",
+  "short_name": "Camera",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#B5C4AA",
+  "theme_color": "#2B3A2D",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

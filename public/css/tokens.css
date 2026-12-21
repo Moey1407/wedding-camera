@@ -5,7 +5,8 @@
 
 :root {
   /* night: the camera; paper: the morning */
-  --night: #141A15;
+  --night: #2B3A2D;      /* deep sage: the camera body */
+  --sage-bg: #B5C4AA;    /* the welcome */
   --film: #0d0d0b;
   --film-base: #1b1813;
   --sprocket: #2e2c27;
@@ -14,7 +15,7 @@
   --ink: #1F2A20;
   --ink-soft: #4a5547;
   --muted: #6d7669;
-  --night-muted: #A9B3A4;
+  --night-muted: #BCC8B4;
   --sage: #A3B59A;
   --sage-deep: #5E7558;
   --pencil: #B5CBAA;
