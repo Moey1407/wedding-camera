@@ -1,44 +1,67 @@
-# Checklist
+# Backlog
 
-## Done
-- [x] D1 schema, R2 storage, local dev
-- [x] Join with optional first name; HttpOnly guest cookie
-- [x] Film-gate camera (live view, wind-on, rolling counter, selfie with screen flash)
-- [x] Upload with retry-safe client ids; offline queue in IndexedDB
-- [x] 27-frame limit enforced on the server
-- [x] Fallback to the phone's camera app in in-app browsers or when the camera is blocked
-- [x] Develop time; own roll during/after; album only us / guests / link
-- [x] Contact sheet with grease-pencil circles (max 3, saved on the server)
-- [x] Album sorted by circles, search by name
-- [x] Couple page: switches, every photo, delete
-- [x] Unit tests (19) and end-to-end tests with a fake camera
+One list, in order. The morning comes first: the developed roll, then the newspaper, then exports, then live photos.
+Anything Mo asked for or agreed to stays on this list until he says to drop it.
 
-## Still to do
-- [ ] Couple can change the develop date and time on their page (API accepts it; no control yet)
-- [ ] Printable table cards with QR code
-- [ ] Exports: originals (zip), bordered prints, newspaper (print + live web edition), short film, my roll
-- [ ] Live photos (hold for 1.5 s, max 5 per roll)
-- [ ] Wax seal moment (parked by Mo)
-- [ ] Rate limiting on join and upload (Cloudflare rate-limiting rules at deploy)
-- [ ] Privacy notice page (POPIA) and a way for a guest to delete their own photos
-- [ ] Real-phone tests: iPhone Safari, Android Chrome, in-app browsers, dark room
-- [ ] Deploy: domain + Cloudflare account (Mo)
+Rules from Mo (21 Dec):
+- No more decoration. No drawn flowers, no CSS-faked film or drawn objects: real scans and textures, or clean.
+- The welcome page is done unless Mo says otherwise.
+- Every reply ends with this backlog: done / doing next / waiting on Mo.
 
-## Round 2 (after first phone test)
-- [x] Sage welcome: names set letter by letter, film roll turning, page winds away into the camera
-- [x] Camera body in deep sage; browser bars tinted per screen
-- [x] No "camera is blocked" screen: lens cap until first press, iris opens; refused camera falls back to the phone's camera on the same button
+## 1. The morning: the developed roll ("Your roll")
+- [ ] **Redesign "Your roll" as the hero screen.** Real contact-sheet feel, no empty half-screen, no disabled button, no drawn flowers. 2–3 picture options first, then build the one Mo picks. *(doing now: options)*
+- [x] Circle your best frames with a grease pencil (max 3), saved on the server
+- [ ] Circles save as you draw (no "Send my circles" button)
+- [ ] The develop moment itself: opening your roll in the morning shows the frames turning from negative to print
+- [ ] Remove the drawn flowers from the contact sheet
+- [ ] A note on the back of your roll: one pencil line a guest leaves when the roll ends (also feeds the newspaper's letters page)
+- [ ] Couple's keep/hide swipe: in the morning the couple sees every photo first and swipes to keep or hide before guests see the album
+- [x] Album sorted by circles, search by guest name
+- [x] During the night, tap the little frame by the shutter: your roll as a swipeable strip, negatives until it develops, tap to hold a frame
+- [ ] Canister at frame 27: when the roll ends it winds back into a canister with their names on the label (needs a real canister photo or 3D, not a drawing)
+
+## 2. The newspaper
+- [ ] Newspaper export, print edition (PDF): front page from the most-circled frames, names from optional guest names, letters page from roll notes
+- [ ] Newspaper live web edition, with moving photos (live photos play inside the page)
+
+## 3. Exports
+- [ ] Originals (zip)
+- [ ] Bordered prints
+- [ ] Short film
+- [ ] My roll (a guest's own frames)
+- [x] Table cards: QR in Names / Square / Round / Petal dots; Square / Circle / Arch / Heart shapes; initials; two inks; print, PNG, SVG; every style scan-tested
+- [x] Card design saved with the wedding, so both phones print the same card
+- [ ] Card flowers: replace the drawn flowers with real pressed-flower scans (museum scans now, Mo's own pressings in a few weeks), or turn them off until then *(asking Mo)*
+
+## 4. Live photos
+- [ ] Hold the shutter 1.5 s for a live photo, max 5 per roll, small enough to store
+
+## 5. The couple's portal
+- [x] Settings: develop later / instantly, film look, date stamp, who sees the album, guests see own roll during / after
+- [x] Every photo with two-tap delete
+- [x] Tonight row: guests joined, frames shot, rolls finished, frames left
+- [x] Develop date and time, and Develop now (two taps)
+- [ ] Colour presets (sage and white, plus others) that every screen, card and export follows
+- [ ] Shot list: the couple writes prompts ("the first dance"), guests see one on their camera
+- [ ] Built-in scan check for the exact card they designed
+
+## 6. Guests, the camera, and the welcome
+- [x] Welcome (done unless Mo says otherwise): sage, names in two voices (hers upright, his italic, same size), fits one screen on every iPhone
+- [x] Film-gate camera: lens cap until first tap, iris opens, wind-on, rolling counter, selfie with screen flash
+- [x] Camera opens from a real tap on iPhone; if refused or in WhatsApp/Instagram, the shutter opens the phone's own camera
+- [x] Optional guest name; offline queue; 27 frames enforced on the server; no double counting while uploading
 - [x] Home-screen icon and app manifest
-- [x] QR table cards: Names / Square / Round / Petal dots, Square / Circle / Arch shapes, initials, two inks; print, PNG, SVG
-- [x] Every QR style scan-tested with ZXing and jsQR at four sizes
-- [x] Fixed: counter could count a photo twice while the queue was uploading after a reload
-- [ ] Test Names QR with real phones (iPhone camera, Android Google Lens, WhatsApp scanner)
+- [ ] Mo to confirm the iPhone camera now works (Safari ▸ aA ▸ Website Settings ▸ Camera ▸ Ask if it still never asks)
+- [ ] The welcome strip and camera gate are drawn with CSS film. Under the new rule, replace with a real film scan or leave as is? *(asking Mo)*
+- [ ] Remove the drawn lavender sprig from the welcome? *(asking Mo)*
 
-## Round 3
-- [x] Tap the little frame by the shutter: your roll slides up as a film strip you swipe; negatives until it develops; tap a frame to hold it
-- [x] Guests can always open their own frames (server rule + test)
-- [x] Couple portal: tonight row (guests, frames shot, rolls finished, frames left), develop date and time, Develop now
-- [x] Card design saved with the wedding (migration 0002), flowers None / Corners / All round, glass edge when flowers are on
-- [x] Pressed-flower illustrations (rose, lavender, forget-me-not, daisy, baby's breath, leaf sprig) on welcome, card and contact sheet
-- [ ] Replace illustrations with museum scans (needs commons.wikimedia.org allowed) and later Mo's own pressings
-- [ ] Note on the back of your roll, newspaper export, colour presets, shot list, keep/hide swipe, canister at frame 27
+## 7. Before the wedding
+- [ ] Real-phone tests: iPhone Safari, Android Chrome, WhatsApp/Instagram browsers, dark room, Names QR with real scanners
+- [ ] Privacy notice (POPIA) and a way for a guest to delete their own photos
+- [ ] Rate limiting on join and upload
+- [ ] Real deploy on Cloudflare with a domain (Mo: domain + Cloudflare account)
+
+## Parked
+- [ ] Wax seal moment (parked by Mo; he can film a pour from a spoon instead of a wax kit)
+- [ ] Handwriting font from Mo's pages (when he sends them)
+- [ ] Sound (off for now)
