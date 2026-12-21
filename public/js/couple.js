@@ -3,7 +3,6 @@
 import { h, mount, clock, day, plural } from './dom.js';
 import { api, slug } from './api.js';
 import { qrSvg, qrPng, DOTS, SHAPES, FILLS, INKS } from './qr.js';
-import { pressedArt } from './flowers.js';
 
 const key = decodeURIComponent(location.hash.slice(1));
 const admin = api.admin(key);
@@ -91,27 +90,20 @@ load();
 
 // The table card: the couple styles the QR code, sees it live, and downloads or prints it.
 function tableCard(event, link, status) {
-  const blooms = h('div', { class: 'blooms', 'aria-hidden': 'true' });
   // the design lives with the wedding, so both of you (and any device) print the same card
-  const style = { dots: 'round', shape: 'circle', fill: 'full', initials: event.monogram, ink: INKS[0][0], flowers: 'corner', ...(event.cardStyle || {}), names: [event.nameA, `& ${event.nameB}`] };
+  const style = { dots: 'round', shape: 'circle', fill: 'full', initials: event.monogram, ink: INKS[0][0], ...(event.cardStyle || {}), names: [event.nameA, `& ${event.nameB}`] };
   let saving = null;
   const persist = () => {
     clearTimeout(saving);
     saving = setTimeout(() => admin.save({ cardStyle: style }).catch(err => { status.textContent = `Couldn’t save the card: ${err.message}`; }), 400);
   };
   const code = h('div', { class: 'qr' });
-  const card = h('div', { class: 'card' }, blooms,
+  const card = h('div', { class: 'card' },
     h('span', { class: 'display' }, h('span', { class: 'line' }, event.nameA), h('span', { class: 'and' }, h('span', { class: 'amp' }, '&'), ` ${event.nameB}`)),
     code,
     h('span', { class: 'card-line' }, `Scan for your camera. ${event.frames} frames.`));
   const draw = () => {
     code.replaceChildren(qrSvg(link, style));
-    card.classList.toggle('glass', style.flowers !== 'none');
-    // flowers placed for the card's real size, tucked into the corners clear of the code
-    const w = card.clientWidth || 340, ht = card.clientHeight || 440;
-    blooms.replaceChildren(...(style.flowers === 'none' ? [] : [pressedArt(w, ht, style.flowers === 'wreath'
-      ? [{ x: 4, y: ht - 4, angle: -50, seed: 3, scale: .95 }, { x: w - 4, y: 4, angle: 130, seed: 11, scale: .85 }, { x: w - 2, y: ht - 6, angle: -125, seed: 9, scale: .7 }, { x: 2, y: 6, angle: 40, seed: 5, scale: .65 }]
-      : [{ x: 4, y: ht - 4, angle: -50, seed: 3, scale: 1 }, { x: w - 4, y: 4, angle: 130, seed: 11, scale: .85 }])]));
   };
   const choice = (title, key, opts) => {
     const seg = h('div', { class: 'seg', role: 'group', 'aria-label': title }, opts.map(([value, label]) =>
@@ -134,7 +126,6 @@ function tableCard(event, link, status) {
   const sync = () => { middle.hidden = style.dots === 'names'; filler.hidden = style.shape === 'square' || style.dots === 'names'; };
   sync();
   Promise.all([document.fonts.load('10px Gloock'), document.fonts.load('italic 10px Newsreader')]).then(draw, draw);
-  new ResizeObserver(() => style.flowers !== 'none' && draw()).observe(card);
   return h('aside', { class: 'designer' },
     card,
     h('div', { class: 'picks' },
@@ -142,8 +133,7 @@ function tableCard(event, link, status) {
       choice('Shape', 'shape', SHAPES),
       filler,
       middle,
-      choice('Ink', 'ink', INKS),
-      choice('Flowers', 'flowers', [['none', 'None'], ['corner', 'Corners'], ['wreath', 'All round']])),
+      choice('Ink', 'ink', INKS)),
     h('div', { class: 'saves' },
       h('button', { class: 'btn', type: 'button', onclick: () => window.print() }, 'Print table cards'),
       h('button', { class: 'btn ghost', type: 'button', onclick: async () => save(await qrPng(link, style), 'png') }, 'Download PNG'),

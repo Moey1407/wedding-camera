@@ -1,38 +1,63 @@
-// The morning: your roll as a contact sheet. Circle your best three with a grease pencil.
-import { pressedArt } from './flowers.js';
+// The morning: your roll as a contact sheet on a lightbox.
+// Draw round your best three with a grease pencil; each one lifts off as a print and settles at the top.
+// Press and hold a frame for a loupe, like checking a real contact sheet. Circles save as you go.
 import { h, mount, clock } from './dom.js';
-import { api } from './api.js';
+import { api, slug } from './api.js';
 import { viewer } from './viewer.js';
 
-const MAX = 3, NS = 'http://www.w3.org/2000/svg';
+const MAX = 3, NS = 'http://www.w3.org/2000/svg', HOLD = 320;
+const buzz = ms => navigator.vibrate?.(ms);   // Android buzzes; iPhone browsers don't allow it
 
 export function sheetView({ event, frames, tabs }) {
-  const circles = new Map(); // photo id -> { path, pts }
-  const tally = h('span', { class: 'tally', role: 'status' });
-  const note = h('p', { class: 'note' });
-  const send = h('button', { class: 'btn', type: 'button', disabled: true }, 'Send my circles');
+  const circles = new Map(); // photo id -> { path, pts }, in the order they were circled
+  const status = h('p', { class: 'sheet-status', role: 'status' });
   const ink = document.createElementNS(NS, 'svg');
   ink.setAttribute('class', 'ink');
   ink.innerHTML = '<defs><filter id="wax" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter></defs>';
 
-  const slots = Math.ceil(Math.max(frames.length, 1) / 4) * 4;
-  const cells = Array.from({ length: slots }, (_, i) => {
-    const f = frames[i];
-    if (!f) return h('div', { class: 'cell' }, h('b', {}, '\u00a0'), h('div', { class: 'blank' }));
-    return h('div', { class: 'cell' }, h('b', {}, `${f.frame} ▸ ${f.frame}A`),
-      h('img', { src: api.photoUrl(f.id), alt: `Frame ${f.frame}`, 'data-id': f.id, loading: 'lazy', decoding: 'async', class: event.filmLook ? 'film-look' : '', draggable: 'false' }));
-  });
-  const sheet = h('div', { class: 'sheet' }, h('div', { class: 'grid' }, cells), ink,
-    h('div', { class: 'sheet-blooms', 'aria-hidden': 'true' }, pressedArt(160, 160, [{ x: 154, y: 154, angle: -135, seed: 5, scale: .62 }])));
+  const cells = frames.map(f => h('div', { class: 'cell' },
+    h('img', { src: api.photoUrl(f.id), alt: `Frame ${f.frame}`, 'data-id': f.id, decoding: 'async', class: event.filmLook ? 'film-look' : '', draggable: 'false' }),
+    h('b', {}, String(f.frame))));
+  const loupe = h('div', { class: 'loupe', 'aria-hidden': 'true' });
+  // a short roll gets bigger frames, so the sheet always fills the screen
+  const cols = frames.length <= 4 ? 2 : frames.length <= 12 ? 3 : 4;
+  const sheet = h('div', { class: 'lightbox' }, h('div', { class: 'grid', style: `--cols:${cols}` }, cells), ink, loupe);
 
-  const view = h('section', { class: 'view' },
-    h('div', { class: 'sheet-head' }, h('h1', {}, 'Your roll'), tally),
+  // your three: prints that land here as you circle
+  const prints = h('div', { class: 'prints' });
+  const share = h('button', { class: 'share', type: 'button', hidden: true, onclick: () => shareThree() }, 'Share my three');
+  const shelf = h('div', { class: 'shelf', hidden: true }, prints, share);
+
+  let tapMode = false;
+  const tapToggle = h('button', { class: 'tap-mode', type: 'button', 'aria-pressed': 'false', onclick: () => {
+    tapMode = !tapMode;
+    tapToggle.setAttribute('aria-pressed', String(tapMode));
+    tapToggle.textContent = tapMode ? 'Tapping circles a frame. Tap here to draw instead' : 'Can’t draw a circle? Tap to circle instead';
+  } }, 'Can’t draw a circle? Tap to circle instead');
+
+  const view = h('section', { class: 'view roll' },
+    h('header', { class: 'roll-head' },
+      h('p', { class: 'kicker' }, `${event.nameA} & ${event.nameB}`),
+      h('h1', {}, 'Your roll'), status),
+    shelf,
     frames.length ? sheet : h('p', { class: 'lede' }, 'Your roll is empty. Nothing was taken on this phone.'),
-    note, h('div', { class: 'push stack' }, frames.length ? send : null, tabs));
+    frames.length ? tapToggle : null,
+    tabs);
   mount(view);
 
-  const say = msg => { tally.textContent = `${circles.size} of ${MAX} circled`; send.disabled = false; if (msg) note.textContent = msg; };
-  const refuse = msg => { tally.classList.remove('no'); void tally.offsetWidth; tally.classList.add('no'); say(msg); };
+  const frameOf = id => frames.find(f => f.id === id);
+  const say = text => { status.textContent = text; };
+  const count = () => circles.size === MAX ? 'Your three. Saved.' : circles.size ? `${circles.size} of ${MAX} circled · saved` : `${frames.length} frames. Circle your best three.`;
+
+  // saving: quietly, a moment after the last change
+  let saving = null;
+  const save = () => {
+    clearTimeout(saving);
+    saving = setTimeout(async () => {
+      try { await api.circle([...circles.keys()]); say(count()); }
+      catch { say('No signal. Your circles will save when you’re back online.'); setTimeout(save, 4000); }
+    }, 350);
+  };
 
   // pencil drawing: smoothed curves from the finger's points
   const at = e => { const r = sheet.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp }; };
@@ -43,43 +68,110 @@ export function sheetView({ event, frames, tabs }) {
   };
   const fade = p => { p.classList.add('gone'); setTimeout(() => p.remove(), 450); };
   const inside = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
-  const boxes = () => { const r = sheet.getBoundingClientRect(); return [...sheet.querySelectorAll('img[data-id]')].map(el => { const b = el.getBoundingClientRect(); return { id: el.dataset.id, l: b.left - r.left, t: b.top - r.top, r: b.right - r.left, b: b.bottom - r.top }; }); };
+  const boxes = () => { const r = sheet.getBoundingClientRect(); return [...sheet.querySelectorAll('img[data-id]')].map(el => { const b = el.getBoundingClientRect(); return { id: el.dataset.id, el, l: b.left - r.left, t: b.top - r.top, r: b.right - r.left, b: b.bottom - r.top }; }); };
   const centre = b => ({ x: (b.l + b.r) / 2, y: (b.t + b.b) / 2 });
-  const frameNo = id => frames.find(f => f.id === id)?.frame;
+  const hitAt = p => boxes().find(b => p.x >= b.l && p.x <= b.r && p.y >= b.t && p.y <= b.b);
 
-  // circles already saved draw as a neat loop round their frame
-  function drawSaved(id) {
-    const b = boxes().find(x => x.id === id); if (!b) return;
-    const c = centre(b), rx = (b.r - b.l) * 0.66, ry = (b.b - b.t) * 0.78;
-    const pts = Array.from({ length: 28 }, (_, i) => { const a = i / 27 * Math.PI * 2.08; return { x: c.x + rx * Math.cos(a) * (1 + 0.04 * Math.sin(a * 3)), y: c.y + ry * Math.sin(a) }; });
+  // a neat loop round a frame, for saved circles and tap-to-circle
+  function loopRound(b) {
+    const c = centre(b), rx = (b.r - b.l) * 0.66, ry = (b.b - b.t) * 0.6;
+    const pts = Array.from({ length: 28 }, (_, i) => { const a = i / 27 * Math.PI * 2.08 - .3; return { x: c.x + rx * Math.cos(a) * (1 + 0.04 * Math.sin(a * 3)), y: c.y + ry * Math.sin(a) }; });
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', pathD(pts)); ink.append(p);
-    circles.set(id, { path: p, pts });
+    return { path: p, pts };
   }
 
-  let pts = null, live = null;
+  function circle(id, mark, { quiet = false } = {}) {
+    circles.set(id, mark);
+    addPrint(id, !quiet);
+    if (!quiet) { buzz(14); save(); }
+    say(count());
+  }
+  function uncircle(id) {
+    fade(circles.get(id).path);
+    circles.delete(id);
+    prints.querySelector(`[data-id="${id}"]`)?.remove();
+    settle();
+    save();
+    say(`Frame ${frameOf(id).frame} uncircled.`);
+  }
+
+  // the print lifts off the sheet and settles on the shelf
+  function addPrint(id, fly) {
+    const f = frameOf(id);
+    const pic = h('img', { src: api.photoUrl(id), alt: '', class: event.filmLook ? 'film-look' : '' });
+    const print = h('button', { class: 'print-mini', type: 'button', 'data-id': id, 'aria-label': `Frame ${f.frame}, one of your three`, onclick: () => viewer({ src: api.photoUrl(id), caption: `Frame ${f.frame} · ${clock(f.takenAt)}`, event }) },
+      pic, h('span', {}, String(f.frame)));
+    prints.append(print);
+    settle();
+    if (!fly || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const from = sheet.querySelector(`img[data-id="${id}"]`).getBoundingClientRect(), to = print.getBoundingClientRect();
+    const ghost = h('img', { src: api.photoUrl(id), alt: '', class: `ghost ${event.filmLook ? 'film-look' : ''}` });
+    ghost.style.cssText = `left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px`;
+    document.body.append(ghost);
+    print.style.visibility = 'hidden';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      ghost.style.cssText = `left:${to.left + 6}px;top:${to.top + 6}px;width:${to.width - 12}px;height:${to.width - 12}px;transform:rotate(${print.dataset.tilt}deg)`;
+      ghost.classList.add('flying');
+      setTimeout(() => { print.style.visibility = ''; ghost.remove(); }, 620);
+    }));
+  }
+  // each print sits a little differently, like real prints dropped on a table
+  function settle() {
+    shelf.hidden = circles.size === 0;
+    share.hidden = circles.size < MAX;
+    [...prints.children].forEach((p, i) => { p.dataset.tilt = [-2.2, 1.4, -0.8][i]; p.style.transform = `rotate(${p.dataset.tilt}deg)`; });
+  }
+
+  // the loupe: press and hold a frame and a magnifier follows your finger
+  function showLoupe(p) {
+    const b = hitAt(p);
+    if (!b) { loupe.classList.remove('on'); return; }
+    const zoom = 2.6, size = 132;
+    const fx = (p.x - b.l) / (b.r - b.l), fy = (p.y - b.t) / (b.b - b.t);
+    loupe.style.cssText = `left:${p.x - size / 2}px;top:${p.y - size - 28}px;background-image:url("${b.el.src}");background-size:${(b.r - b.l) * zoom}px ${(b.b - b.t) * zoom}px;background-position:${-(fx * (b.r - b.l) * zoom - size / 2)}px ${-(fy * (b.b - b.t) * zoom - size / 2)}px`;
+    loupe.classList.add('on');
+  }
+
+  let pts = null, live = null, holding = false, holdTimer = null;
   sheet.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
     sheet.setPointerCapture(e.pointerId);
-    pts = [at(e)];
+    pts = [at(e)]; holding = false;
     live = document.createElementNS(NS, 'path'); live.setAttribute('d', pathD(pts)); ink.append(live);
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => { if (pts && pts.length < 4) { holding = true; live?.remove(); live = null; buzz(8); showLoupe(pts[pts.length - 1]); } }, HOLD);
   });
   sheet.addEventListener('pointermove', e => {
     if (!pts) return;
+    const p = at(e);
+    if (holding) return showLoupe(p);
+    const moved = Math.hypot(p.x - pts[0].x, p.y - pts[0].y) > 8;
+    if (!moved && pts.length < 2) return;
+    if (moved) clearTimeout(holdTimer);
     for (const ev of e.getCoalescedEvents?.() ?? [e]) pts.push(at(ev));
-    live.setAttribute('d', pathD(pts));
+    live?.setAttribute('d', pathD(pts));
   });
-  sheet.addEventListener('pointercancel', () => { live?.remove(); pts = live = null; });
+  const end = () => { clearTimeout(holdTimer); loupe.classList.remove('on'); };
+  sheet.addEventListener('pointercancel', () => { end(); live?.remove(); pts = live = null; holding = false; });
   sheet.addEventListener('pointerup', e => {
+    end();
     if (!pts) return;
     const p = pts, stroke = live; pts = live = null;
+    if (holding) { holding = false; return; }
     const xs = p.map(q => q.x), ys = p.map(q => q.y);
     const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-    if (size < 12 && e.timeStamp - p[0].t < 400) {
-      stroke.remove();
-      for (const [id, c] of circles) if (inside(p[0], c.pts)) { fade(c.path); circles.delete(id); return say(`Frame ${frameNo(id)} uncircled.`); }
-      const hit = boxes().find(b => p[0].x >= b.l && p[0].x <= b.r && p[0].y >= b.t && p[0].y <= b.b);
-      if (hit) { const f = frames.find(x => x.id === hit.id); viewer({ src: api.photoUrl(f.id), caption: `Frame ${f.frame} · ${clock(f.takenAt)}`, event }); }
-      return;
+
+    if (size < 12 && e.timeStamp - p[0].t < HOLD) {   // a tap
+      stroke?.remove();
+      for (const [id, c] of circles) if (inside(p[0], c.pts)) return uncircle(id);
+      const hit = hitAt(p[0]);
+      if (!hit) return;
+      if (tapMode) {
+        if (circles.size >= MAX) return refuse();
+        return circle(hit.id, loopRound(hit));
+      }
+      const f = frameOf(hit.id);
+      return viewer({ src: api.photoUrl(f.id), caption: `Frame ${f.frame} · ${clock(f.takenAt)}`, event });
     }
     const gap = Math.hypot(p[0].x - p[p.length - 1].x, p[0].y - p[p.length - 1].y);
     if (size < 28 || gap > size * 0.45) { fade(stroke); return say('Only circles count. Go all the way round a frame.'); }
@@ -87,26 +179,63 @@ export function sheetView({ event, frames, tabs }) {
     const hits = boxes().filter(b => inside(centre(b), p)).sort((a, b) => Math.hypot(centre(a).x - cx, centre(a).y - cy) - Math.hypot(centre(b).x - cx, centre(b).y - cy));
     if (!hits.length) { fade(stroke); return say('That circle missed. Go round the middle of a frame.'); }
     const id = hits[0].id;
-    if (circles.has(id)) fade(circles.get(id).path);
-    else if (circles.size >= MAX) { fade(stroke); return refuse('Three is the limit. Tap inside a circle to free one up.'); }
-    circles.set(id, { path: stroke, pts: p });
-    say(circles.size === MAX ? 'Your three. Send them when you’re happy.' : `Frame ${frameNo(id)} circled.`);
+    if (circles.has(id)) { fade(stroke); return; }
+    if (circles.size >= MAX) { fade(stroke); return refuse(); }
+    circle(id, { path: stroke, pts: p });
   });
+  const refuse = () => { status.classList.remove('no'); void status.offsetWidth; status.classList.add('no'); buzz([10, 60, 10]); say('Three is the limit. Tap inside a circle to free one up.'); };
 
-  send.addEventListener('click', async () => {
-    send.disabled = true;
+  // "my three", as a picture sized for WhatsApp Status
+  async function shareThree() {
+    share.disabled = true;
     try {
-      await api.circle([...circles.keys()]);
-      note.textContent = circles.size ? `Sent. Your circles help choose ${event.nameA} and ${event.nameB}’s album.` : 'Circles cleared.';
-    } catch (err) {
-      note.textContent = `Couldn’t send: ${err.message}. Try again in a moment.`;
-      send.disabled = false;
-    }
-  });
+      const W = 1080, H = 1920, c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d');
+      g.fillStyle = '#F4F2EC'; g.fillRect(0, 0, W, H);
+      await document.fonts.load('10px Gloock'); await document.fonts.load('italic 10px Newsreader');
+      g.fillStyle = '#1F2A20'; g.textAlign = 'center';
+      g.font = '96px Gloock, Georgia, serif'; g.fillText(event.nameA, W / 2, 230);
+      g.fillStyle = '#5E7558'; g.font = 'italic 100px Newsreader, Georgia, serif'; g.fillText(`& ${event.nameB}`, W / 2, 340);
+      const imgs = await Promise.all([...circles.keys()].map(id => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = api.photoUrl(id); })));
+      const spots = [[110, 470, 520, -3], [470, 760, 500, 2.5], [150, 1150, 480, -1.5]];
+      imgs.forEach((im, i) => {
+        const [x, y, w, a] = spots[i], hgt = w * 4 / 3;
+        g.save(); g.translate(x + w / 2, y + hgt / 2); g.rotate(a * Math.PI / 180);
+        g.shadowColor = 'rgba(31,42,32,.22)'; g.shadowBlur = 30; g.shadowOffsetY = 12;
+        g.fillStyle = '#fff'; g.fillRect(-w / 2 - 22, -hgt / 2 - 22, w + 44, hgt + 92);
+        g.shadowColor = 'transparent';
+        const s = Math.max(w / im.width, hgt / im.height), sw = w / s, sh = hgt / s;
+        g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, -w / 2, -hgt / 2, w, hgt);
+        g.restore();
+      });
+      g.fillStyle = '#6d7669'; g.font = '34px Newsreader, Georgia, serif'; g.fillText('my three, from their wedding camera', W / 2, H - 90);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+      const file = new File([blob], `${slug}-my-three.jpg`, { type: 'image/jpeg' });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+      else { const a = h('a', { href: URL.createObjectURL(blob), download: file.name }); document.body.append(a); a.click(); a.remove(); }
+    } catch (err) { if (err?.name !== 'AbortError') say('Couldn’t make the picture. Try again.'); }
+    share.disabled = false;
+  }
+
+  // the morning reveal: the first time you open your developed roll, frames come up one after another,
+  // like prints in a developing tray, with the ones you circled last
+  const seenKey = `developed:${slug}`;
+  let seen = false;
+  try { seen = localStorage.getItem(seenKey) === '1'; localStorage.setItem(seenKey, '1'); } catch { /* private mode: reveal every time */ }
+  const saved = frames.filter(f => f.circled).map(f => f.id);
+  if (!seen && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const imgs = [...sheet.querySelectorAll('img[data-id]')];
+    const order = [...imgs.filter(i => !saved.includes(i.dataset.id)), ...imgs.filter(i => saved.includes(i.dataset.id))];
+    imgs.forEach(i => i.classList.add('undeveloped'));
+    order.forEach((img, k) => setTimeout(() => img.classList.remove('undeveloped'), 600 + k * 170));
+  }
 
   // place saved circles once the images have their size
-  const saved = frames.filter(f => f.circled).map(f => f.id);
-  const ready = () => { saved.forEach(drawSaved); tally.textContent = `${circles.size} of ${MAX} circled`; note.textContent = frames.length ? 'Draw a circle round your best three. Tap a frame to see it big.' : ''; };
-  requestAnimationFrame(() => requestAnimationFrame(ready));
-  addEventListener('resize', () => { if (!view.isConnected) return; const ids = [...circles.keys()]; circles.forEach(c => c.path.remove()); circles.clear(); ids.forEach(drawSaved); });
+  const ready = () => { saved.forEach(id => { const b = boxes().find(x => x.id === id); if (b) circle(id, loopRound(b), { quiet: true }); }); say(count()); };
+  Promise.all(cells.map(c => c.querySelector('img').decode().catch(() => {}))).then(() => requestAnimationFrame(ready));
+  addEventListener('resize', function redraw() {
+    if (!view.isConnected) return removeEventListener('resize', redraw);
+    const ids = [...circles.keys()];
+    circles.forEach(c => c.path.remove()); circles.clear(); prints.replaceChildren();
+    ids.forEach(id => { const b = boxes().find(x => x.id === id); if (b) circle(id, loopRound(b), { quiet: true }); });
+  });
 }

@@ -46,13 +46,6 @@
 .reveal .when { width: auto; min-height: 44px; border: 1px solid #C9D0C3; border-radius: 10px; padding: 0 var(--s3); }
 .reveal .btn { width: auto; padding: 0 var(--s4); height: 44px; font-size: 15px; }
 
-/* the card: pressed flowers under glass when flowers are on */
-.card { position: relative; overflow: hidden; }
-.card > :not(.blooms) { position: relative; }
-.blooms { position: absolute; inset: 0; pointer-events: none; }
-.blooms svg { width: 100%; height: 100%; display: block; }
+/* the card */
 .card .display { line-height: 1; }
-.card.glass { background: linear-gradient(135deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 42%), var(--sage);
-  box-shadow: inset 0 0 0 3px #8C918A, inset 0 0 0 4px #D9DDD5, inset 0 0 0 5px #6F746D, 0 18px 30px rgba(31, 42, 32, .2); border-radius: 2px; }
-.card.glass::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .16) 38%, transparent 46%); pointer-events: none; }
 @media (max-width: 520px) { .tonight { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

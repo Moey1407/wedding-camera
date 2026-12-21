@@ -3,7 +3,7 @@ import { context, json, fail, publicEvent } from '../../../../../server/http.js'
 
 const CHOICES = { develop_mode: ['later', 'instant'], album: ['couple', 'guests', 'link'], own_roll: ['during', 'after'] };
 // the table card: only these keys and values are stored
-const CARD = { dots: ['names', 'square', 'round', 'petal'], shape: ['square', 'circle', 'arch', 'heart'], fill: ['full', 'soft'], ink: ['#1F2A20', '#5E7558'], flowers: ['none', 'corner', 'wreath'] };
+const CARD = { dots: ['names', 'square', 'round', 'petal'], shape: ['square', 'circle', 'arch', 'heart'], fill: ['full', 'soft'], ink: ['#1F2A20', '#5E7558'] };
 function cleanCard(c, monogram) {
   if (!c || typeof c !== 'object') return undefined;
   const out = {};

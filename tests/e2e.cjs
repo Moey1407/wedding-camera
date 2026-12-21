@@ -19,14 +19,24 @@ const BASE = 'http://127.0.0.1:8788', E = '/e/naadira-muhammed', KEY = process.e
   // couple switches to instant, guest reloads into the morning sheet
   const r = await p.request.put(BASE + '/api/e/naadira-muhammed/admin/settings', { headers: { 'x-admin-key': KEY }, data: { developMode: 'instant' } });
   console.log('admin save', r.status());
-  await p.goto(BASE + E + '/roll'); await p.waitForSelector('.sheet img'); await p.waitForTimeout(800); await shot('4-roll');
-  const im = await (await p.$('.sheet img[data-id]')).boundingBox(), sh = await (await p.$('.sheet')).boundingBox();
+  await p.goto(BASE + E + '/roll'); await p.waitForSelector('.lightbox img'); await p.waitForTimeout(3000); await shot('4-roll');
+  const im = await (await p.$('.lightbox img[data-id]')).boundingBox();
   const cx = im.x + im.width / 2, cy = im.y + im.height / 2;
   await p.mouse.move(cx + im.width * .7, cy); await p.mouse.down();
   for (let a = 0; a <= 6.5; a += .25) await p.mouse.move(cx + im.width * .7 * Math.cos(a), cy + im.height * .8 * Math.sin(a));
-  await p.mouse.up(); await p.waitForTimeout(200);
-  console.log('tally:', await p.textContent('.tally'), '|', await p.textContent('.note'));
-  await p.click('text=Send my circles'); await p.waitForTimeout(500); console.log('sent:', await p.textContent('.note')); await shot('5-circled');
+  await p.mouse.up(); await p.waitForTimeout(1200);
+  console.log('status:', await p.textContent('.sheet-status'), '| prints on shelf:', await p.$$eval('.print-mini', x => x.length));
+  // press and hold a second frame: the loupe appears and follows the finger
+  const im2 = await (await p.$$('.lightbox img[data-id]'))[1].boundingBox();
+  await p.mouse.move(im2.x + 20, im2.y + 30); await p.mouse.down(); await p.waitForTimeout(500);
+  await p.mouse.move(im2.x + 30, im2.y + 50); await p.waitForTimeout(100);
+  console.log('loupe showing:', await p.$eval('.loupe', l => l.classList.contains('on'))); await shot('5b-loupe');
+  await p.mouse.up();
+  // tap-to-circle mode for the second frame
+  await p.click('.tap-mode'); await p.mouse.click(im2.x + im2.width / 2, im2.y + im2.height / 2); await p.waitForTimeout(1200);
+  console.log('after tap-circle:', await p.textContent('.sheet-status'), '| prints:', await p.$$eval('.print-mini', x => x.length));
+  const saved = await (await p.request.get(BASE + '/api/e/naadira-muhammed/roll')).json();
+  console.log('saved on server:', saved.frames.filter(f => f.circled).length); await shot('5-circled');
   await p.goto(BASE + E + '/album'); await p.waitForSelector('.album-grid button'); await p.waitForTimeout(500); await shot('6-album');
   console.log('album:', await p.textContent('.view [role=status]'));
   await p.fill('input[type=search]', 'nobody'); await p.waitForTimeout(700); console.log('search:', await p.textContent('.view [role=status]'));

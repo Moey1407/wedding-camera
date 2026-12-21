@@ -5,7 +5,6 @@ import * as queue from './queue.js';
 import { cameraView } from './camera.js';
 import { sheetView } from './sheet.js';
 import { albumView } from './album.js';
-import { pressedArt } from './flowers.js';
 
 const sub = location.pathname.split('/')[3] || '';
 
@@ -28,8 +27,6 @@ function joinView(event) {
   const reel = h('div', { class: 'reel', 'aria-hidden': 'true' }, h('div', { class: 'reel-run' },
     [0, 1].flatMap(() => Array.from({ length: event.frames }, (_, i) =>
       h('div', { class: 'reel-frame' }, h('b', {}, `${i + 1} ▸ ${i + 1}A`), h('i', {}, `${event.monogram} 400`))))));
-  // one sprig pressed flat across the end of the film, like a keepsake left on the strip
-  const sprig = h('div', { class: 'reel-sprig', 'aria-hidden': 'true' }, pressedArt(150, 150, [{ x: 140, y: 140, angle: -128, seed: 4, scale: .95, kinds: ['lavender', 'sprig', 'baby'] }]));
   const form = h('form', { class: 'view join', onsubmit: async e => {
     e.preventDefault(); go.disabled = true;
     try {
@@ -43,20 +40,31 @@ function joinView(event) {
       h('span', { class: 'line', 'aria-hidden': 'true' }, letters(event.nameA, 0)),
       h('span', { class: 'and', 'aria-hidden': 'true' }, h('span', { class: 'amp' }, letters('&', event.nameA.length)), ' ', letters(event.nameB, event.nameA.length + 1)))),
     h('p', { class: 'lede rise', style: '--d:900ms' }, `A camera for tonight. ${event.frames} frames, developed ${event.developMode === 'instant' ? 'as you go' : day(event.developAt)}.`),
-    h('div', { class: 'reel-wrap' }, reel, sprig),
+    h('div', { class: 'reel-wrap' }, reel),
     h('div', { class: 'push stack rise', style: '--d:1100ms' }, h('label', {}, name, h('span', { class: 'small' }, 'So you can find your photos later.')), go,
       h('p', { class: 'small', id: 'msg' }, `Your photos go to ${event.nameA} and ${event.nameB}. Ask them to delete any of yours.`)));
   const msg = form.querySelector('#msg');
   mount(form, { tone: 'sage' });
 }
 
+// Before the develop time: a countdown, so waiting for the morning is part of it.
 function sealedView(state) {
-  const e = state.event;
+  const e = state.event, at = Date.parse(e.developAt);
+  const clockEl = h('p', { class: 'countdown', 'aria-live': 'off' });
+  const tick = () => {
+    const ms = at - Date.now();
+    if (ms <= 0) return route();
+    const s = Math.floor(ms / 1000), hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = s % 60;
+    clockEl.textContent = hh >= 48 ? `${Math.round(hh / 24)} days` : `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    setTimeout(() => clockEl.isConnected && tick(), 1000 - (Date.now() % 1000));
+  };
   mount(h('section', { class: 'view sealed' },
     h('span', { class: 'mono' }, e.monogram),
     h('h1', { class: 'display' }, state.me?.left === 0 ? 'Your roll is sealed' : 'Waiting to develop'),
-    h('p', { class: 'lede', style: 'margin-inline:auto' }, `It opens ${day(e.developAt)}. ${e.nameA} and ${e.nameB} see theirs first.`),
+    clockEl,
+    h('p', { class: 'lede', style: 'margin-inline:auto' }, `Your roll develops ${day(e.developAt)}. ${e.nameA} and ${e.nameB} see theirs first.`),
     tabsFor(state, '')), { tone: 'dark' });
+  tick();
 }
 
 function errorView(text) {
