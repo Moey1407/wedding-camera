@@ -7,7 +7,36 @@ const QUIET = 4;                // blank modules around the code, which scanners
 const HOLE = 0.3;               // share of the code width cleared for the initials (9% of the area, well under the 30% limit)
 
 export const DOTS = [['names', 'Names'], ['square', 'Square'], ['round', 'Round'], ['petal', 'Petal']];
-export const SHAPES = [['square', 'Square'], ['circle', 'Circle'], ['arch', 'Arch']];
+export const SHAPES = [['square', 'Square'], ['circle', 'Circle'], ['arch', 'Arch'], ['heart', 'Heart']];
+export const FILLS = [['full', 'Full'], ['soft', 'Soft']];
+
+// outer shapes as polygons in their own units; ANCHOR is where the code's centre goes
+const ring = (count, fn) => Array.from({ length: count }, (_, i) => fn(i / count * Math.PI * 2));
+const OUTLINES = {
+  circle: ring(96, t => [Math.cos(t), Math.sin(t)]),
+  arch: [[-1, 1.5], ...ring(48, t => [Math.cos(Math.PI + t / 2), Math.sin(Math.PI + t / 2)]).concat([[1, 0]]), [1, 1.5]],
+  heart: ring(120, t => [16 * Math.sin(t) ** 3 / 17, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17])
+};
+const ANCHOR = { circle: [0, 0], arch: [0, .55], heart: [0, .1] };   // the widest square sits a little below the middle
+const bounds = pts => pts.reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.min(b, y), Math.max(c, x), Math.max(d, y)], [Infinity, Infinity, -Infinity, -Infinity]);
+function inside(pts, x, y) {
+  let hit = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+// distance to the nearest edge, so decoration dots never touch the outline
+function edgeRoom(pts, x, y) {
+  let best = Infinity;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [x1, y1] = pts[j], [x2, y2] = pts[i], dx = x2 - x1, dy = y2 - y1;
+    const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(x - x1 - t * dx, y - y1 - t * dy));
+  }
+  return best;
+}
 export const INKS = [['#1F2A20', 'Forest'], ['#5E7558', 'Sage']];
 
 const svg = (tag, attrs = {}) => {
@@ -35,9 +64,9 @@ function box(x, y, w, style) {
  * Build the code as an SVG. Colours come in as plain values so the same picture
  * works on screen, in a download, and in print.
  */
-export function qrSvg(text, { dots = 'round', shape = 'square', initials = '', names = [], ink = '#1F2A20', paper = '#FFFFFF', soft = '#DCE4D6', letters = '#7F9677', withText = true } = {}) {
+export function qrSvg(text, { dots = 'round', shape = 'square', fill = 'full', initials = '', names = [], ink = '#1F2A20', paper = '#FFFFFF', soft = '#DCE4D6', letters = '#7F9677', withText = true } = {}) {
   const spell = dots === 'names' && names.length;
-  if (spell) initials = '';       // the names are the decoration; no hole in the middle
+  if (spell) { initials = ''; fill = 'soft'; }   // the names are the decoration: no hole, and a pale fill (a full one fails scans)
   const q = qrcode(0, 'H');
   q.addData(text);
   q.make();
@@ -50,38 +79,39 @@ export function qrSvg(text, { dots = 'round', shape = 'square', initials = '', n
   const inHole = (r, c) => hole && r >= h0 - .5 && r < h1 + .5 && c >= h0 - .5 && c < h1 + .5;
   const isEye = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
 
-  // canvas size per outer shape; the code always sits inside its quiet zone
-  const pad = shape === 'circle' ? QUIET + 1 : QUIET;
+  // canvas size per outer shape. A square code keeps the full quiet zone. Shaped codes fill the rest of
+  // the shape with dots so the whole thing reads as a circle, arch or heart, leaving a clear gap
+  // around the real code so scanners can still find its edge.
   let W, H, ox, oy, outline = null;
   const decor = [];
-  if (shape === 'circle') {
-    // a ring of soft dots around the code: pale enough that scanners treat it as background
-    const R = (n / 2 + pad) * Math.SQRT2 + 1;
-    W = H = Math.ceil(R * 2 + 2);
-    ox = oy = (W - n) / 2;
-    const cx = W / 2, rng = seeded(n * 7 + text.length);
+  if (shape in OUTLINES) {
+    const gap = fill === 'full' ? 2 : QUIET;
+    const poly = OUTLINES[shape];
+    const [minX, minY, maxX, maxY] = bounds(poly), [ax, ay] = ANCHOR[shape];
+    const half = n / 2 + gap;
+    // grow the shape until the code and its gap sit fully inside, with half a module to spare
+    let k = half;
+    const fits = k => [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]].every(([u, v]) => inside(poly, ax + u * (half + .5) / k, ay + v * (half + .5) / k));
+    while (!fits(k)) k += .25;
+    W = Math.ceil((maxX - minX) * k) + 2; H = Math.ceil((maxY - minY) * k) + 2;
+    const sx = x => (x - minX) * k + 1, sy = y => (y - minY) * k + 1;
+    ox = Math.round(sx(ax) - n / 2); oy = Math.round(sy(ay) - n / 2);
+    const pts = poly.map(([x, y]) => [sx(x), sy(y)]);
+    const rng = seeded(n * 7 + text.length), odds = fill === 'full' ? .5 : .45;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const inside = Math.hypot(x + .5 - cx, y + .5 - cx) < R - .5;
-      const nearCode = x >= ox - pad && x < ox + n + pad && y >= oy - pad && y < oy + n + pad;
-      if (inside && !nearCode && rng() < .45) decor.push([x, y]);
+      const nearCode = x >= ox - gap && x < ox + n + gap && y >= oy - gap && y < oy + n + gap;
+      if (!nearCode && inside(pts, x + .5, y + .5) && edgeRoom(pts, x + .5, y + .5) > .9 && rng() < odds) decor.push([x, y]);
     }
-    outline = svg('circle', { cx, cy: cx, r: R + .6, fill: paper, stroke: ink, 'stroke-width': .35 });
-  } else if (shape === 'arch') {
-    // a tall window with a round top, like the venue's glass
-    W = n + pad * 2 + 4;
-    H = W + Math.round(W * .32);
-    ox = (W - n) / 2; oy = H - n - pad - 2;
-    const r = W / 2 - .4;
-    outline = svg('path', { d: `M.4,${H - .4}V${r + .4}A${r},${r} 0 0 1 ${W - .4},${r + .4}V${H - .4}z`, fill: paper, stroke: ink, 'stroke-width': .35 });
+    outline = svg('path', { d: 'M' + pts.map(p => p.map(v => v.toFixed(2)).join(',')).join('L') + 'z', fill: paper, stroke: ink, 'stroke-width': .35, 'stroke-linejoin': 'round' });
   } else {
-    W = H = n + pad * 2;
-    ox = oy = pad;
+    W = H = n + QUIET * 2;
+    ox = oy = QUIET;
   }
 
   const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, xmlns: NS, role: 'img', 'aria-label': 'QR code for the wedding camera', 'shape-rendering': dots === 'square' ? 'crispEdges' : 'geometricPrecision' });
   // square codes sit on a paper square; circles and arches are their own paper shape
   root.append(outline || svg('rect', { width: W, height: H, fill: paper }));
-  if (decor.length) root.append(svg('path', { d: decor.map(([x, y]) => DOT[spell ? 'round' : dots](x, y)).join(''), fill: soft }));
+  if (decor.length) root.append(svg('path', { d: decor.map(([x, y]) => DOT[spell ? 'round' : dots](x, y)).join(''), fill: fill === 'full' ? ink : soft }));
 
   let d = '';
   if (spell) {

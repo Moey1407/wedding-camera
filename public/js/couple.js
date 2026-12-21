@@ -2,7 +2,7 @@
 // The secret key lives in the link's #fragment, which browsers never send to the server or in referrers.
 import { h, mount, clock, day, plural } from './dom.js';
 import { api, slug } from './api.js';
-import { qrSvg, qrPng, DOTS, SHAPES, INKS } from './qr.js';
+import { qrSvg, qrPng, DOTS, SHAPES, FILLS, INKS } from './qr.js';
 
 const key = decodeURIComponent(location.hash.slice(1));
 const admin = api.admin(key);
@@ -64,7 +64,7 @@ load();
 // The table card: the couple styles the QR code, sees it live, and downloads or prints it.
 function tableCard(event, link) {
   const saved = (() => { try { return JSON.parse(localStorage.getItem(`qr:${slug}`)) || {}; } catch { return {}; } })();
-  const style = { dots: 'names', shape: 'arch', initials: event.monogram, ink: INKS[0][0], ...saved, names: [event.nameA, `& ${event.nameB}`] };
+  const style = { dots: 'round', shape: 'circle', fill: 'full', initials: event.monogram, ink: INKS[0][0], ...saved, names: [event.nameA, `& ${event.nameB}`] };
   const code = h('div', { class: 'qr' });
   const draw = () => {
     code.replaceChildren(qrSvg(link, style));
@@ -76,7 +76,7 @@ function tableCard(event, link) {
         style[key] = value;
         seg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(opts[i][0] === value)));
         draw();
-        if (key === 'dots') middle.hidden = value === 'names';
+        sync();
       } }, label)));
     return h('div', { class: 'pick' }, h('b', {}, title), seg);
   };
@@ -86,7 +86,9 @@ function tableCard(event, link) {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
   const middle = choice('Middle', 'initials', [[event.monogram, event.monogram], ['', 'Nothing']]);
-  middle.hidden = style.dots === 'names';
+  const filler = choice('Around the code', 'fill', FILLS);
+  const sync = () => { middle.hidden = style.dots === 'names'; filler.hidden = style.shape === 'square' || style.dots === 'names'; };
+  sync();
   document.fonts.load('10px Gloock').then(draw, draw);
   return h('aside', { class: 'designer' },
     h('div', { class: 'card' },
@@ -96,11 +98,12 @@ function tableCard(event, link) {
     h('div', { class: 'picks' },
       choice('Dots', 'dots', DOTS),
       choice('Shape', 'shape', SHAPES),
+      filler,
       middle,
       choice('Ink', 'ink', INKS)),
     h('div', { class: 'saves' },
       h('button', { class: 'btn', type: 'button', onclick: () => window.print() }, 'Print table cards'),
       h('button', { class: 'btn ghost', type: 'button', onclick: async () => save(await qrPng(link, style), 'png') }, 'Download PNG'),
       h('button', { class: 'btn ghost', type: 'button', onclick: () => save(new Blob([new XMLSerializer().serializeToString(qrSvg(link, style))], { type: 'image/svg+xml' }), 'svg') }, 'Download SVG')),
-    h('p', { class: 'small' }, 'Every style is tested to scan. Print the code at least 4 cm wide.'));
+    h('p', { class: 'small' }, 'Every style is tested to scan. Print the card at least 6 cm wide, 8 cm for the heart.'));
 }
