@@ -1,0 +1,14 @@
+# Render test host: one free Docker web service. Photos live inside the container and are wiped on each restart or deploy.
+services:
+  - type: web
+    name: wedding-camera
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: ADMIN_KEY          # the couple's secret; Render makes a random one, shown in the dashboard
+        generateValue: true
+      - key: EVENT_SLUG
+        value: naadira-muhammed
+      - key: DEVELOP_AT
+        value: 2027-03-14T09:00:00+02:00

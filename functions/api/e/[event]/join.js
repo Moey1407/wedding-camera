@@ -14,6 +14,6 @@ export async function onRequestPost(ctx) {
   }
   const id = randomId();
   await ctx.env.DB.prepare('INSERT INTO guests (id, event_id, name) VALUES (?, ?, ?)').bind(id, event.id, name).run();
-  const secure = new URL(ctx.request.url).protocol === 'https:';
+  const secure = new URL(ctx.request.url).protocol === 'https:' || ctx.request.headers.get('x-forwarded-proto') === 'https';
   return json({ ok: true }, 201, { 'set-cookie': guestCookie(event.id, id, secure) });
 }

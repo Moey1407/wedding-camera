@@ -27,3 +27,8 @@ Open http://localhost:8788/e/naadira-muhammed. The script prints the couple's se
     npx wrangler d1 migrations apply wedcam --remote
     node scripts/new-event.mjs … --remote
     npx wrangler pages deploy
+
+## Test host (Render)
+`render.yaml` sets up a free Docker web service. In Render: New → Blueprint → pick this repo.
+The couple link is `/e/naadira-muhammed/couple#<ADMIN_KEY>`, with ADMIN_KEY from the service's Environment tab.
+Free services sleep when idle and lose photos on restart, so this is for testing only.
