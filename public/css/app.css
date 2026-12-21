@@ -33,13 +33,14 @@ body.dark .btn { background: var(--print); color: var(--ink); }
 body.dark .notice { background: #34443A; }
 
 /* join: the roll already turning, the names set letter by letter */
-.join { overflow: hidden; }
-.join .names { margin-top: 12vh; }
+/* the welcome is exactly one screen: spare height is shared out around the film instead of making it scroll */
+.join { height: 100dvh; min-height: 0; overflow: hidden auto; }
+.join .names { margin-top: clamp(8px, 7vh, 80px); }
 .join .and { color: #3E5038; }
 .join .field { border-bottom-color: rgba(31, 42, 32, .4); }
 .join .field::placeholder { color: #50604B; }
 .join .small { color: #3E4B3A; }
-.reel { margin: var(--s7) calc(var(--s7) * -1) var(--s6); transform: rotate(-4deg); background: var(--film); box-shadow: 0 14px 26px rgba(31, 42, 32, .28); overflow: hidden; animation: reel-in 1300ms var(--settle) 500ms both; }
+.reel { flex: none; margin: auto calc(var(--s7) * -1); padding-block: 0; margin-block: clamp(20px, 6vh, 64px) auto; transform: rotate(-4deg); background: var(--film); box-shadow: 0 14px 26px rgba(31, 42, 32, .28); overflow: hidden; animation: reel-in 1300ms var(--settle) 500ms both; }
 .reel-run { display: flex; gap: 8px; width: max-content; padding: 20px 0 26px; animation: run 90s linear infinite;
   background: repeating-linear-gradient(90deg, transparent 0 9px, var(--sprocket) 9px 17px) 0 6px / 100% 8px no-repeat,
               repeating-linear-gradient(90deg, transparent 0 9px, var(--sprocket) 9px 17px) 0 calc(100% - 4px) / 100% 8px no-repeat; }
@@ -138,3 +139,14 @@ body.dark .notice { background: #34443A; }
 .album-grid button:first-child { grid-column: 1 / -1; aspect-ratio: 3/2; }
 .album-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .album-grid span { position: absolute; left: 8px; bottom: 6px; font-size: 13px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); font-variant-numeric: tabular-nums; }
+
+/* short phones (an iPhone SE with Safari's bars showing): a smaller film and tighter type, still one screen */
+@media (max-height: 640px) {
+  .join .display { font-size: 40px; }
+  .join .names { margin-top: 0; }
+  .reel { margin-block: 14px auto; }
+  .join .lede { margin-top: var(--s2); font-size: 15px; }
+  .join .stack { gap: var(--s3); }
+  .reel-frame { width: 84px; height: 56px; }
+  .reel-run { padding: 15px 0 21px; }
+}
