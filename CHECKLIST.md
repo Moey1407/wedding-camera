@@ -22,7 +22,7 @@ Rules from Mo (21 Dec):
 - [x] A note on the back of your roll, written when the roll ends; shows in the couple's Guest book (newspaper letters page still to do)
 - [x] Album sorted by circles, search by guest name
 - [x] During the night, tap the little frame by the shutter: your roll as a swipeable strip, negatives until it develops, tap to hold a frame
-- [x] Canister at frame 27: real 3D (three.js); your last frames ride the leader as negatives and wind in; the label carries their names
+- [x] Canister at frame 27: real 3D (three.js) printed metal tin from Mo's airport references: rolled rims, grooved lid, gold-foil names on the couple's colour, a wax seal with their monogram; your last frames wind in on the leader as negatives
 
 ## 2. The newspaper
 - [ ] Newspaper export, print edition (PDF): front page from the most-circled frames, names from optional guest names, letters page from roll notes
@@ -39,8 +39,7 @@ Rules from Mo (21 Dec):
 - [x] Drawn flowers and glass edge removed from the table card (Mo: off until real pressings are scanned)
 - [ ] Real pressed flowers back on the card and sheet once Mariam's or Mo's pressings are scanned
 - [ ] "My three" card credit line for the app, as free advertising (Mo's idea 7; basic share done)
-- [x] Table number in the QR code: set how many tables, print one card per table; guests are linked to their table (Mo's idea 8)
-- [ ] "The dance from every table" view (later)
+- ~~Table numbers in the QR code~~ (dropped by Mo, 21 Dec: not needed, close cousins only)
 
 ## 4. Quality
 - [ ] Real film colour: a colour table taken from real film plus a real grain scan, instead of the CSS contrast/sepia filter (Mo's idea 9)
@@ -52,7 +51,7 @@ Rules from Mo (21 Dec):
 ## 6. The couple's portal
 - [x] Settings: develop later / instantly, film look, date stamp, who sees the album, guests see own roll during / after
 - [x] Every photo with two-tap delete
-- [x] Live dashboard (refreshes every 20 s): guests, frames shot, rolls finished, frames left, frames per table, the newest frames coming in
+- [x] Live dashboard (refreshes every 20 s): guests, frames shot, rolls finished, frames left, the newest frames coming in
 - [x] Develop date and time, and Develop now (two taps)
 - [x] Look builder: colours (Sage & white, Dusty rose, Navy & gold, Champagne, Black & white), type (Classic, Romantic, Modern), date-stamp colour; every screen follows it
 - [x] Shot list: the couple writes prompts; guests see a different one under the camera each frame

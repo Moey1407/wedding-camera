@@ -95,27 +95,22 @@ async function load() {
       if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Sure?'; return; }
       try { await admin.remove(p.id); fig.remove(); } catch (err) { del.textContent = 'Failed'; status.textContent = err.message; }
     } }, 'Delete');
-    fig.append(img, h('figcaption', {}, h('span', {}, `${p.by || 'Guest'}${p.tableNo ? ` · T${p.tableNo}` : ''} · ${clock(p.takenAt)}${p.circles ? ` · ◯ ${p.circles}` : ''}`), h('span', { class: 'acts' }, hide, del)));
+    fig.append(img, h('figcaption', {}, h('span', {}, `${p.by || 'Guest'} · ${clock(p.takenAt)}${p.circles ? ` · ◯ ${p.circles}` : ''}`), h('span', { class: 'acts' }, hide, del)));
     return fig;
   }));
 }
 
-// The live numbers, the tables, and the newest frames coming in.
-function dashboard({ stats, tables = [], recent = [] }, event) {
+// The live numbers and the newest frames coming in.
+function dashboard({ stats, recent = [] }, event) {
   const left = stats.guests * event.frames - stats.photos;
-  const most = Math.max(1, ...tables.map(t => t.frames));
   return h('div', { class: 'dash' },
     h('dl', { class: 'tonight' }, [
       [stats.guests, 'guests joined'], [stats.photos, 'frames shot'], [stats.finished, 'rolls finished'], [left, 'frames left in the room']
     ].map(([n, label]) => h('div', {}, h('dt', {}, label), h('dd', {}, String(n))))),
-    tables.length ? h('div', { class: 'tables' }, tables.map(t => h('div', { class: 'table-row' },
-      h('span', { class: 'tname' }, t.tableNo ? `Table ${t.tableNo}` : 'No table'),
-      h('span', { class: 'tbar' }, h('i', { style: `width:${Math.round(t.frames / most * 100)}%` })),
-      h('span', { class: 'tnum' }, `${plural(t.guests, 'guest')} · ${plural(t.frames, 'frame')}`)))) : null,
     recent.length ? h('div', { class: 'recent' }, h('p', { class: 'small' }, 'Just in'), h('div', { class: 'recent-row' }, recent.map(r => {
       const img = h('img', { alt: `By ${r.by || 'a guest'}` });
       admin.photo(r.id).then(u => { img.src = u; });
-      return h('figure', {}, img, h('figcaption', {}, `${r.by || 'Guest'}${r.tableNo ? ` · T${r.tableNo}` : ''} · ${clock(r.takenAt)}`));
+      return h('figure', {}, img, h('figcaption', {}, `${r.by || 'Guest'} · ${clock(r.takenAt)}`));
     }))) : null);
 }
 
@@ -151,7 +146,7 @@ function privateHour(event, status) {
       const p = photos[i];
       pic.removeAttribute('src');
       admin.photo(p.id).then(u => { if (photos[i] === p) pic.src = u; });
-      meta.textContent = `${p.by || 'A guest'}${p.tableNo ? `, table ${p.tableNo}` : ''} · ${clock(p.takenAt)}${p.hidden ? ' · hidden' : ''}`;
+      meta.textContent = `${p.by || 'A guest'} · ${clock(p.takenAt)}${p.hidden ? ' · hidden' : ''}`;
       count.textContent = `${i + 1} of ${photos.length}`;
       card.style.transform = '';
     }
@@ -204,7 +199,7 @@ function shotList(event, status) {
 // The guest book: the lines guests wrote on the back of their rolls.
 function guestBook(notes = []) {
   if (!notes.length) return h('p', { class: 'small' }, 'When guests finish their roll they can write a line on the back of it. Those lines appear here.');
-  return h('div', { class: 'book' }, notes.map(n => h('blockquote', {}, h('p', {}, n.note), h('cite', {}, `${n.name || 'A guest'}${n.tableNo ? `, table ${n.tableNo}` : ''}`))));
+  return h('div', { class: 'book' }, notes.map(n => h('blockquote', {}, h('p', {}, n.note), h('cite', {}, `${n.name || 'A guest'}`))));
 }
 
 load();
@@ -219,33 +214,12 @@ function tableCard(event, link, status) {
     saving = setTimeout(() => admin.save({ cardStyle: style }).catch(err => { status.textContent = `Couldn’t save the card: ${err.message}`; }), 400);
   };
   const code = h('div', { class: 'qr' });
-  // one card per table: each QR carries its table number, so the dashboard knows who's shooting where
-  const tableLine = h('span', { class: 'card-table' });
-  const tables = h('input', { type: 'number', min: 0, max: 300, value: String(style.tables || 0), class: 'field tables-n', 'aria-label': 'Number of tables' });
-  const linkFor = n => n ? `${link}?t=${n}` : link;
   const card = h('div', { class: 'card' },
     h('span', { class: 'display' }, h('span', { class: 'line' }, event.nameA), h('span', { class: 'and' }, h('span', { class: 'amp' }, '&'), ` ${event.nameB}`)),
     code,
-    tableLine,
     h('span', { class: 'card-line' }, `Scan for your camera. ${event.frames} frames.`));
   const draw = () => {
-    const n = Number(tables.value) || 0;
-    code.replaceChildren(qrSvg(linkFor(n ? 1 : 0), style));
-    tableLine.textContent = n ? 'Table 1' : '';
-  };
-  tables.addEventListener('change', () => { style.tables = Math.max(0, Math.min(300, Number(tables.value) || 0)); draw(); persist(); });
-  // print every table's card, one per page
-  const printAll = () => {
-    const n = Number(tables.value) || 0;
-    document.querySelector('.print-sheet')?.remove();
-    const sheet = h('div', { class: 'print-sheet' }, Array.from({ length: Math.max(1, n) }, (_, k) => {
-      const c = card.cloneNode(true);
-      c.querySelector('.qr').replaceChildren(qrSvg(linkFor(n ? k + 1 : 0), style));
-      c.querySelector('.card-table').textContent = n ? `Table ${k + 1}` : '';
-      return c;
-    }));
-    document.body.append(sheet);
-    print();
+    code.replaceChildren(qrSvg(link, style));
   };
   const choice = (title, key, opts) => {
     const seg = h('div', { class: 'seg', role: 'group', 'aria-label': title }, opts.map(([value, label]) =>
@@ -277,9 +251,8 @@ function tableCard(event, link, status) {
       middle,
       choice('Ink', 'ink', INKS)),
     h('div', { class: 'saves' },
-      h('label', { class: 'pick' }, h('b', {}, 'Tables'), tables),
-      h('button', { class: 'btn', type: 'button', onclick: printAll }, 'Print a card for every table'),
-      h('button', { class: 'btn ghost', type: 'button', onclick: async () => save(await qrPng(linkFor(0), style), 'png') }, 'Download PNG'),
+      h('button', { class: 'btn', type: 'button', onclick: () => print() }, 'Print table cards'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: async () => save(await qrPng(link, style), 'png') }, 'Download PNG'),
       h('button', { class: 'btn ghost', type: 'button', onclick: () => save(new Blob([new XMLSerializer().serializeToString(qrSvg(link, style))], { type: 'image/svg+xml' }), 'svg') }, 'Download SVG')),
     h('p', { class: 'small' }, 'Every style is tested to scan. Print the card at least 6 cm wide, 8 cm for the heart.'));
 }

@@ -10,7 +10,6 @@ function cleanCard(c, monogram) {
   const out = {};
   for (const [k, ok] of Object.entries(CARD)) if (ok.includes(c[k])) out[k] = c[k];
   out.initials = c.initials === '' ? '' : monogram;
-  if (Number.isInteger(c.tables) && c.tables >= 0 && c.tables <= 300) out.tables = c.tables;
   return JSON.stringify(out);
 }
 
@@ -29,17 +28,14 @@ export async function onRequestGet(ctx) {
             (SELECT COUNT(*) FROM photos WHERE event_id = ?1 AND deleted = 0) AS photos,
             (SELECT COUNT(*) FROM guests g WHERE g.event_id = ?1 AND (SELECT COUNT(*) FROM photos p WHERE p.guest_id = g.id) >= ?2) AS finished`
   ).bind(event.id, event.frames).first();
-  // the live dashboard: tables, the newest frames, and the notes guests wrote on their rolls
+  // the live dashboard: the newest frames and the notes guests wrote on their rolls
   const db = ctx.env.DB;
-  const [tables, recent, notes] = await Promise.all([
-    db.prepare(`SELECT g.table_no AS tableNo, COUNT(DISTINCT g.id) AS guests, COUNT(p.id) AS frames
-                FROM guests g LEFT JOIN photos p ON p.guest_id = g.id AND p.deleted = 0
-                WHERE g.event_id = ? GROUP BY g.table_no ORDER BY g.table_no IS NULL, g.table_no`).bind(event.id).all(),
-    db.prepare(`SELECT p.id, p.taken_at AS takenAt, g.name AS by, g.table_no AS tableNo FROM photos p JOIN guests g ON g.id = p.guest_id
+  const [recent, notes] = await Promise.all([
+    db.prepare(`SELECT p.id, p.taken_at AS takenAt, g.name AS by FROM photos p JOIN guests g ON g.id = p.guest_id
                 WHERE p.event_id = ? AND p.deleted = 0 ORDER BY p.taken_at DESC LIMIT 8`).bind(event.id).all(),
-    db.prepare(`SELECT name, table_no AS tableNo, note FROM guests WHERE event_id = ? AND note IS NOT NULL ORDER BY rowid`).bind(event.id).all()
+    db.prepare(`SELECT name, note FROM guests WHERE event_id = ? AND note IS NOT NULL ORDER BY rowid`).bind(event.id).all()
   ]);
-  return json({ event: publicEvent(event), stats, tables: tables.results, recent: recent.results, notes: notes.results });
+  return json({ event: publicEvent(event), stats, recent: recent.results, notes: notes.results });
 }
 
 export async function onRequestPut(ctx) {

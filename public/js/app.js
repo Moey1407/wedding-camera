@@ -31,7 +31,7 @@ function joinView(event) {
   const form = h('form', { class: 'view join', onsubmit: async e => {
     e.preventDefault(); go.disabled = true;
     try {
-      await api.join(name.value, new URLSearchParams(location.search).get('t'));
+      await api.join(name.value);
       form.classList.add('leave');
       await new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520));
       route();
@@ -76,7 +76,7 @@ function errorView(text) {
 export async function route() {
   let state;
   try { state = await api.state(); } catch (err) {
-    return errorView(err.status === 404 ? 'This wedding camera doesn’t exist. Check the link on your table card.' : 'No signal right now. Your photos are safe on this phone.');
+    return errorView(err.status === 404 ? 'This wedding camera doesn’t exist. Check the link on your card.' : 'No signal right now. Your photos are safe on this phone.');
   }
   const { event, me } = state;
   applyLook(event.look);

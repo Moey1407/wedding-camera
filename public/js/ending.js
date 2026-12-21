@@ -29,8 +29,8 @@ export async function rollEnd({ event, onDone }) {
   try {
     const css = getComputedStyle(document.documentElement);
     const { playCanister } = await import('./canister.js');
-    await document.fonts.load('10px Gloock');
-    const done = await playCanister(stage, { nameA: event.nameA, nameB: event.nameB, monogram: event.monogram, frames, accent: css.getPropertyValue('--sage').trim(), ink: css.getPropertyValue('--ink').trim() });
+    await Promise.all([document.fonts.load('10px Gloock'), document.fonts.load('italic 10px Newsreader')]);
+    const done = await playCanister(stage, { nameA: event.nameA, nameB: event.nameB, monogram: event.monogram, frames, deep: css.getPropertyValue('--night').trim(), wax: css.getPropertyValue('--sage-deep').trim() });
     done.idle();
     view.classList.add('settled');
     const leave = () => { done.stop(); removeEventListener('popstate', leave); };

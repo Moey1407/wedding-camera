@@ -13,7 +13,7 @@ const send = (method, path, body, headers = {}) =>
 
 export const api = {
   state: () => call(''),
-  join: (name, table) => send('POST', '/join', { name, table }),
+  join: name => send('POST', '/join', { name }),
   note: note => send('PUT', '/note', { note }),
   roll: () => call('/roll'),
   reel: () => call('/reel'),

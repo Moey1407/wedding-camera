@@ -21,12 +21,12 @@
 .saves .btn:first-child { grid-column: 1 / -1; }
 @media print {
   @page { size: A6; margin: 0; }
-  body > :not(.print-sheet) { display: none !important; }
-  .print-sheet .card { box-shadow: none; border-radius: 0; height: 100vh; justify-content: center; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .print-sheet .qr { width: 55mm; }
+  body { background: #fff; }
+  .couple > section, .picks, .saves, .designer > p { display: none !important; }
+  .couple { display: block; padding: 0; max-width: none; }
+  .card { box-shadow: none; border-radius: 0; min-height: 100vh; justify-content: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .qr { width: 55mm; }
 }
-.print-sheet { display: none; }
-@media print { .print-sheet { display: block; } }
 }
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .photos figure { margin: 0; position: relative; }
@@ -54,11 +54,6 @@
 /* the portal */
 .portal-nav { display: flex; gap: var(--s4); overflow-x: auto; padding: var(--s3) 0; margin-top: var(--s3); border-bottom: 1px solid var(--line); scrollbar-width: none; position: sticky; top: 0; background: var(--paper); z-index: 2; }
 .portal-nav a { white-space: nowrap; color: var(--ink-soft); text-decoration: none; font-size: 15px; min-height: 32px; display: inline-flex; align-items: center; }
-.tables { display: grid; gap: 6px; margin: var(--s4) 0 0; }
-.table-row { display: grid; grid-template-columns: 80px 1fr auto; gap: var(--s3); align-items: center; font-size: 14px; }
-.tbar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
-.tbar i { display: block; height: 100%; background: var(--sage-deep); border-radius: 99px; transition: width 600ms var(--settle); }
-.tnum { color: var(--muted); font-variant-numeric: tabular-nums; }
 .recent { margin-top: var(--s4); }
 .recent-row { display: grid; grid-auto-flow: column; grid-auto-columns: 104px; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
 .recent-row figure { margin: 0; }
@@ -80,8 +75,6 @@
 .book blockquote { margin: 0; padding-left: var(--s4); border-left: 2px solid var(--sage); }
 .book p { margin: 0; font: italic 18px/1.45 var(--text); }
 .book cite { font-style: normal; font-size: 14px; color: var(--muted); }
-.card-table { font: 500 13px/1 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
-.tables-n { width: 90px; text-align: right; }
 .photos figure.is-hidden img { opacity: .35; }
 .photos figcaption .acts { display: flex; }
 .photos figcaption .danger { color: #8a2f1e; }

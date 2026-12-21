@@ -60,12 +60,6 @@ export function looksLikeJpeg(bytes) {
   return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 }
 
-/** Table number from the table card's QR: a whole number from 1 to 300, otherwise none. */
-export function cleanTable(raw) {
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 1 && n <= 300 ? n : null;
-}
-
 /** The note on the back of a roll: one short paragraph, plain text. */
 export function cleanNote(raw) {
   if (typeof raw !== 'string') return null;

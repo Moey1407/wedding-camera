@@ -1,15 +1,17 @@
 // Frame 27: the roll winds back into a 35 mm canister with the couple's names on the label.
 // A real 3D object (three.js), not a drawing. Built to public/js/canister.js by `npm run build`.
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
+  PMREMGenerator, LatheGeometry, ExtrudeGeometry, Shape, Vector2,
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, CylinderGeometry, BoxGeometry, PlaneGeometry,
-  MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, HemisphereLight, DirectionalLight, SRGBColorSpace
+  MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, HemisphereLight, DirectionalLight, SRGBColorSpace, Color
 } from 'three';
 
 /**
  * Plays the wind-in and resolves when the canister has settled.
  * frames: object URLs or photo URLs of the roll (the last few are shown on the leader as it winds in).
  */
-export function playCanister(host, { nameA, nameB, monogram, frames = [], accent = '#A3B59A', ink = '#1F2A20' }) {
+export function playCanister(host, { nameA, nameB, monogram, frames = [], deep = '#2B3A2D', wax = '#5E7558' }) {
   const w = host.clientWidth, h = host.clientHeight;
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -18,36 +20,80 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], accent
   host.append(renderer.domElement);
 
   const scene = new Scene();
+  // soft studio reflections, so the metal reads as metal
+  const pmrem = new PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   const camera = new PerspectiveCamera(32, w / h, 0.1, 100);
   camera.position.set(0, 0.5, 7.2);
   camera.lookAt(0, 0, 0);
-  scene.add(new HemisphereLight(0xffffff, 0x2b3a2d, 1.6));
-  const key = new DirectionalLight(0xffffff, 2.4); key.position.set(3, 4, 5); scene.add(key);
+  scene.add(new HemisphereLight(0xffffff, 0x2b3a2d, 0.6));
+  const key = new DirectionalLight(0xffffff, 1.8); key.position.set(3, 4, 5); scene.add(key);
   const rim = new DirectionalLight(0xffffff, 1.2); rim.position.set(-4, 2, -3); scene.add(rim);
 
-  // the label: printed like a real film canister, with their names
-  const label = document.createElement('canvas');
-  label.width = 1024; label.height = 512;
-  const g = label.getContext('2d');
-  g.fillStyle = accent; g.fillRect(0, 0, 1024, 512);
-  g.fillStyle = ink; g.fillRect(0, 0, 1024, 70); g.fillRect(0, 442, 1024, 70);
-  g.fillStyle = '#fff'; g.font = '600 34px system-ui, sans-serif'; g.textBaseline = 'middle';
-  for (let x = 20; x < 1024; x += 340) g.fillText(`${monogram} 400  ·  27 EXP`, x, 36);
-  g.fillStyle = ink; g.textAlign = 'center';
-  g.font = '78px Gloock, Georgia, serif'; g.fillText(nameA, 512, 205);
-  g.font = 'italic 76px Newsreader, Georgia, serif'; g.fillText(`& ${nameB}`, 512, 315);
+  // the printed tin: the couple's deep colour with gold foil, like a fine perfume tin
+  const W = 2048, H = 1024;
+  const label = document.createElement('canvas'); label.width = W; label.height = H;
+  const foil = document.createElement('canvas'); foil.width = W; foil.height = H;   // where the gold foil is: metal and glossy
+  const g = label.getContext('2d'), f = foil.getContext('2d');
+  const gold = '#C9A55C';
+  g.fillStyle = deep; g.fillRect(0, 0, W, H);
+  f.fillStyle = '#000'; f.fillRect(0, 0, W, H);
+  const both = draw => { g.fillStyle = g.strokeStyle = gold; f.fillStyle = f.strokeStyle = '#fff'; draw(g); draw(f); };
+  both(c => {
+    c.lineWidth = 3;
+    for (const y of [90, 108, H - 108, H - 90]) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '600 44px system-ui, sans-serif';
+    for (let x = 160; x < W; x += 560) c.fillText(`${monogram} 400  ·  27 EXP`, x, 160);
+    c.font = '150px Gloock, Georgia, serif'; c.fillText(nameA, W / 2, 420);
+    c.font = 'italic 140px Newsreader, Georgia, serif'; c.fillText(`& ${nameB}`, W / 2, 610);
+  });
   const tex = new CanvasTexture(label); tex.colorSpace = SRGBColorSpace;
+  const foilTex = new CanvasTexture(foil);
+  const roughFoil = document.createElement('canvas'); roughFoil.width = W; roughFoil.height = H;
+  const rf = roughFoil.getContext('2d'); rf.filter = 'invert(1)'; rf.drawImage(foil, 0, 0);   // foil glossy, print satin
+  const roughTex = new CanvasTexture(roughFoil);
 
-  const metal = new MeshStandardMaterial({ color: 0x9a9d98, metalness: 0.85, roughness: 0.32 });
-  const dark = new MeshStandardMaterial({ color: 0x141414, metalness: 0.4, roughness: 0.5 });
+  const metal = new MeshStandardMaterial({ color: 0xb9b2a6, metalness: 1, roughness: 0.28 });
+  const dark = new MeshStandardMaterial({ color: 0x141414, metalness: 0.5, roughness: 0.45 });
   const can = new Group();
-  const body = new Mesh(new CylinderGeometry(1, 1, 2.2, 64, 1, true), new MeshStandardMaterial({ map: tex, metalness: 0.25, roughness: 0.45 }));
-  body.rotation.y = Math.PI;   // the label's middle (the names) faces the camera
-  can.add(body);
-  for (const y of [1.16, -1.16]) { const cap = new Mesh(new CylinderGeometry(1.04, 1.04, 0.14, 64), metal); cap.position.y = y; can.add(cap); }
-  const spool = new Mesh(new CylinderGeometry(0.28, 0.28, 0.3, 32), dark); spool.position.y = 1.36; can.add(spool);
+  // the tin's body, turned on a lathe: printed wall with a rolled rim and a bead at each end
+  const wall = new Mesh(new CylinderGeometry(1, 1, 2.0, 96, 1, true),
+    new MeshStandardMaterial({ map: tex, metalnessMap: foilTex, metalness: 1, roughnessMap: roughTex, roughness: 0.75 }));
+  wall.rotation.y = Math.PI;   // the names face the camera
+  can.add(wall);
+  const rolled = side => {
+    const pts = [];
+    for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI; pts.push(new Vector2(1.0 + Math.sin(a) * 0.06, side * (1.0 + (1 - Math.cos(a)) * 0.07))); }
+    for (let i = 0; i <= 8; i++) pts.push(new Vector2(1.0 + 0.01 * Math.sin(i), side * (1.14 + i * 0.012)));
+    return new Mesh(new LatheGeometry(side > 0 ? pts : pts.reverse(), 96), metal);
+  };
+  can.add(rolled(1), rolled(-1));
+  // the lid: concentric grooves pressed into the metal
+  const lid = [];
+  for (let i = 0; i <= 60; i++) { const r = 1.06 * (1 - i / 60); lid.push(new Vector2(r, 1.24 + 0.006 * Math.sin(i * 1.3) * (i > 6 ? 1 : 0))); }
+  can.add(new Mesh(new LatheGeometry(lid.reverse(), 96), metal));
+  const base = new Mesh(new CylinderGeometry(1.06, 1.06, 0.02, 96), metal); base.position.y = -1.24; can.add(base);
+  const spool = new Mesh(new CylinderGeometry(0.26, 0.26, 0.22, 48), dark); spool.position.y = 1.35; can.add(spool);
   // the felt-lined slot the film goes into
-  const slot = new Mesh(new BoxGeometry(0.07, 1.7, 0.34), dark); slot.position.set(1.0, 0, 0.12); can.add(slot);
+  const slot = new Mesh(new BoxGeometry(0.06, 1.6, 0.3), dark); slot.position.set(1.0, 0, 0.12); can.add(slot);
+
+  // a wax seal pressed onto the front, with their monogram
+  const sealFace = document.createElement('canvas'); sealFace.width = sealFace.height = 512;
+  const sf = sealFace.getContext('2d');
+  sf.fillStyle = '#808080'; sf.fillRect(0, 0, 512, 512);
+  sf.strokeStyle = '#c8c8c8'; sf.lineWidth = 10; sf.beginPath(); sf.arc(256, 256, 178, 0, Math.PI * 2); sf.stroke();
+  sf.fillStyle = '#d8d8d8'; sf.textAlign = 'center'; sf.textBaseline = 'middle'; sf.font = '150px Gloock, Georgia, serif'; sf.fillText(monogram, 256, 268);
+  const bump = new CanvasTexture(sealFace);
+  const blob = new Shape();
+  for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, r = 0.3 * (1 + 0.06 * Math.sin(a * 7) + 0.04 * Math.sin(a * 3 + 1)); const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? blob.lineTo(x, y) : blob.moveTo(x, y); }
+  const sealGeo = new ExtrudeGeometry(blob, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 4, curveSegments: 40 });
+  // map the face texture straight across the seal
+  const uv = sealGeo.attributes.uv, pos = sealGeo.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 0.72 + 0.5, pos.getY(i) / 0.72 + 0.5);
+  const seal = new Mesh(sealGeo, new MeshStandardMaterial({ color: new Color(wax).multiplyScalar(0.55), roughness: 0.5, metalness: 0.02, bumpMap: bump, bumpScale: 6 }));
+  seal.position.set(0, -0.62, 1.0); can.add(seal);
+
   can.rotation.set(0.12, -0.6, 0.06);
   scene.add(can);
 
@@ -85,8 +131,8 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], accent
       // the canister drifts in and turns to show its label; the leader slides into the slot and shrinks away
       const a = ease(Math.min(1, t * 1.4));
       can.position.set(1.2 - a * 1.2, -0.05 + (1 - a) * 0.3, 0);
-      can.rotation.y = -1.9 + ease(t) * 2.1;   // turns from the slot side round to the names
-      const wind = ease(Math.min(1, Math.max(0, (t - 0.05) / 0.7)));
+      can.rotation.y = -1.9 + ease(t) * 1.75;   // turns from the slot side round to the names
+      const u = Math.min(1, Math.max(0, (t - 0.08) / 0.72)), wind = u * u * (3 - 2 * u);   // slow start, slow finish, like a hand winding
       const left = Math.max(0.0001, 1 - wind);
       leader.position.set(can.position.x + 0.92, can.position.y, 1.12);   // just in front of the canister's edge, where the slot is
       leader.scale.set(left, 1, 1);
@@ -94,12 +140,12 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], accent
       leader.visible = wind < 0.995;
       renderer.render(scene, camera);
       if (t < 1) raf = requestAnimationFrame(frame);
-      else done({ stop: () => { cancelAnimationFrame(raf); renderer.dispose(); renderer.domElement.remove(); }, idle });
+      else done({ stop: () => { cancelAnimationFrame(raf); pmrem.dispose(); renderer.dispose(); renderer.domElement.remove(); }, idle });
     }
     // after it settles it keeps turning slowly until the page moves on
     function idle() {
       const s0 = performance.now(), y0 = can.rotation.y;
-      const loop = now => { can.rotation.y = y0 + (now - s0) / 4000; renderer.render(scene, camera); raf = requestAnimationFrame(loop); };
+      const loop = now => { can.rotation.y = y0 + Math.sin((now - s0) / 1600) * 0.22; renderer.render(scene, camera); raf = requestAnimationFrame(loop); };   // a gentle sway, names always in view
       if (!reduce) raf = requestAnimationFrame(loop);
     }
     raf = requestAnimationFrame(frame);

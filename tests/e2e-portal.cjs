@@ -1,4 +1,4 @@
-// The couple's portal and the new guest pieces: table numbers, shot list, look, live dashboard,
+// The couple's portal and the new guest pieces: shot list, look, live dashboard,
 // private hour (hide/keep/undo), guest book. Uses the sample frames if present, else the fake camera.
 const { chromium } = require('/home/claude/.npm-global/lib/node_modules/@playwright/mcp/node_modules/playwright');
 const fs = require('fs');
@@ -16,26 +16,24 @@ const SAMPLES = '/home/claude/rollmock/f/';
 
   // three guests at two tables, with real sample frames
   const files = fs.existsSync(SAMPLES) ? fs.readdirSync(SAMPLES).sort() : [];
-  for (const [g, [name, table]] of [['Thandi', 12], ['Yusuf', 12], ['Aisha', 3]].entries()) {
+  for (const [g, name] of ['Thandi', 'Yusuf', 'Aisha'].entries()) {
     const c = await b.newContext(); const q = await c.newPage();
-    await q.request.post(BASE + '/api' + E + '/join', { data: { name, table } });
+    await q.request.post(BASE + '/api' + E + '/join', { data: { name } });
     for (let i = 0; i < 4 + g * 2; i++) if (files.length) await q.request.post(BASE + '/api' + E + '/photos', { headers: { 'content-type': 'image/jpeg', 'x-client-id': `guest-${g}-frame-${i}` }, data: fs.readFileSync(SAMPLES + files[(i + g * 5) % files.length]) });
     await q.request.put(BASE + '/api' + E + '/note', { data: { note: ['Mabrook to you both!', 'Best wedding food I have ever had.', 'The first dance made me cry.'][g] } });
     await c.close();
   }
 
-  // a guest arriving from table 7's card sees the shot list on the camera
-  await p.goto(BASE + E + '?t=7'); await p.waitForSelector('#name'); await p.fill('#name', 'Mo'); await p.click('button[type=submit]');
+  // a guest sees the shot list on the camera
+  await p.goto(BASE + E); await p.waitForSelector('#name'); await p.fill('#name', 'Mo'); await p.click('button[type=submit]');
   await p.waitForSelector('.prompt'); await p.waitForTimeout(800);
   console.log('prompt:', await p.textContent('.prompt'));
-  const st = await (await p.request.get(BASE + '/api' + E)).json(); console.log('joined at table:', st.me.table);
   await p.screenshot({ path: OUT + 'p1-camera-prompt.png' });
 
   // the couple's portal
   const c = await b.newPage({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 });
   c.on('pageerror', e => errs.push(e.message)); c.on('console', m => m.type() === 'error' && errs.push(m.text()));
-  await c.goto(BASE + E + '/couple#' + KEY); await c.waitForSelector('.tables'); await c.waitForTimeout(1500);
-  console.log('tables:', (await c.$$eval('.table-row', r => r.map(x => x.textContent))).join(' | '));
+  await c.goto(BASE + E + '/couple#' + KEY); await c.waitForSelector('.tonight'); await c.waitForTimeout(1500);
   console.log('guest book:', await c.$$eval('.book blockquote', r => r.length), 'notes');
   await c.screenshot({ path: OUT + 'p2-portal.png', fullPage: true });
 
