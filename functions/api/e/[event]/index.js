@@ -13,7 +13,7 @@ export async function onRequestGet(ctx) {
     me = { name: guest.name, note: guest.note, used, left: Math.max(0, event.frames - used), sent: results.map(r => r.client_id).filter(Boolean) };
   }
   return json({
-    event: publicEvent(event), role, me,
+    event: publicEvent(event, ctx.env), role, me,
     developed: isDeveloped(event), ownRoll: canSeeOwnRoll(event), album: canSeeAlbum(event, role)
   });
 }

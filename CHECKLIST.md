@@ -8,6 +8,11 @@ Rules from Mo (21 Dec):
 - The welcome page is done unless Mo says otherwise.
 - Every reply ends with this backlog: done / doing next / waiting on Mo.
 
+## 0. Testing (Mo: "I want to be able to test everything")
+- [x] Test panel on the test site only (yellow "Test" button, bottom left): fill my roll to 1 or 4 frames left, play the frame-27 ending, develop now, undevelop, reset my roll
+- [x] Camera errors and canister errors are reported to the server log, so a phone that falls back can be diagnosed
+- [ ] Mo to try it on his iPhone and tell me what the log shows (I can read it)
+
 ## 1. The morning: the developed roll ("Your roll")
 - [x] **"Your roll" redesigned (Mo picked A + B + C):** whole roll on a white lightbox sheet; frames sized to the roll so a short roll still fills the screen; no button sitting there
 - [x] B's loupe: press and hold a frame, a magnifier follows your finger
@@ -22,7 +27,7 @@ Rules from Mo (21 Dec):
 - [x] A note on the back of your roll, written when the roll ends; shows in the couple's Guest book (newspaper letters page still to do)
 - [x] Album sorted by circles, search by guest name
 - [x] During the night, tap the little frame by the shutter: your roll as a swipeable strip, negatives until it develops, tap to hold a frame
-- [x] Canister at frame 27: real 3D (three.js) printed metal tin from Mo's airport references: rolled rims, grooved lid, gold-foil names on the couple's colour, a wax seal with their monogram; your last frames wind in on the leader as negatives
+- [x] Frame 27: the film roll is lowered into the open tin, its tail of negatives winds up, the lid presses on, and the tin turns to the names. Real 3D (three.js) printed metal tin from Mo's airport references: rolled rims, grooved lid, gold-foil names on the couple's colour, a wax seal with their monogram; your last frames wind in on the leader as negatives
 
 ## 2. The newspaper
 - [ ] Newspaper export, print edition (PDF): front page from the most-circled frames, names from optional guest names, letters page from roll notes
@@ -63,7 +68,7 @@ Rules from Mo (21 Dec):
 - [x] Camera opens from a real tap on iPhone; if refused or in WhatsApp/Instagram, the shutter opens the phone's own camera
 - [x] Optional guest name; offline queue; 27 frames enforced on the server; no double counting while uploading
 - [x] Home-screen icon and app manifest
-- [x] iPhone: if the camera was refused, the first tap now opens the phone's camera (no double tap), and the shot shows in the window then winds on
+- [x] iPhone: once the live camera has failed on a phone, it remembers and opens the phone's camera on the first tap every time (no double tap), and the shot shows in the window then winds on
 - [ ] Mo's own phone still has the camera refused for this site: reset in Safari ▸ aA ▸ Website Settings ▸ Camera ▸ Allow to see the live viewfinder
 - [x] Drawn lavender sprig removed from the welcome
 - [ ] Swap the welcome's CSS film strip for a real scan (Mo: photograph real negatives on a laptop screen at full brightness). The camera's film frame stays for now (Mo)
@@ -76,5 +81,5 @@ Rules from Mo (21 Dec):
 
 ## Parked
 - [ ] Wax seal moment (parked by Mo; he can film a pour from a spoon instead of a wax kit)
-- [ ] Handwriting font from Mo's pages (when he sends them)
+- [ ] Handwriting font from Mo's pages (when he sends them; normal type until then, Mo OK'd)
 - [ ] Sound (off for now)

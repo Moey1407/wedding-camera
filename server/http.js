@@ -61,11 +61,12 @@ export async function context({ request, env, params }) {
 }
 
 /** What the phone is allowed to know about the wedding. Never the admin hash. */
-export function publicEvent(e) {
+export function publicEvent(e, env = {}) {
   return {
     id: e.id, nameA: e.name_a, nameB: e.name_b, monogram: e.monogram, developAt: e.develop_at,
     developMode: e.develop_mode, filmLook: !!e.film_look, dateStamp: !!e.date_stamp,
     album: e.album, ownRoll: e.own_roll, frames: e.frames,
+    testMode: env.TEST_MODE === '1',
     cardStyle: parse(e.card_style), shotList: parse(e.shot_list) || [], look: parse(e.look) || { palette: 'sage', type: 'classic', stamp: 'orange' }
   };
 }

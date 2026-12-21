@@ -1,0 +1,53 @@
+// Test site only: a small panel so every screen can be tried without shooting 27 frames.
+// Shown only when the server runs in test mode; the real wedding never has it.
+import { h } from './dom.js';
+import { api, slug } from './api.js';
+
+export function testPanel(state, route) {
+  if (!state.event?.testMode || document.querySelector('.testpanel')) return;
+  const say = h('p', { class: 'tp-say', role: 'status' });
+  const run = (label, fn) => h('button', { type: 'button', onclick: async e => {
+    const b = e.currentTarget; b.disabled = true; say.textContent = `${label}…`;
+    try { await fn(); say.textContent = `${label}: done`; } catch (err) { say.textContent = `${label}: ${err.message}`; }
+    b.disabled = false;
+  } }, label);
+
+  const fill = async target => {
+    const st = await api.state();
+    if (!st.me) throw new Error('join first');
+    const need = st.me.left - target;
+    for (let i = 0; i < need; i++) {
+      const res = await api.upload(await testFrame(st.event.frames - st.me.left + i + 1), `test-${Date.now()}-${i}`);
+      if (!res.ok) throw new Error(`upload ${res.status}`);
+      say.textContent = `Filling: ${i + 1} of ${need}`;
+    }
+    await route();
+  };
+  const panel = h('details', { class: 'testpanel' }, h('summary', {}, 'Test'),
+    h('div', { class: 'tp-body' },
+      run('Fill my roll to 1 frame left', () => fill(1)),
+      run('Fill my roll to 4 frames left', () => fill(4)),
+      run('Play the frame-27 ending', async () => { const { rollEnd } = await import('./ending.js'); panel.open = false; rollEnd({ event: (await api.state()).event, onDone: route }); }),
+      run('Develop now (morning)', async () => { await api.test('develop'); await route(); }),
+      run('Undevelop (back to tonight)', async () => { await api.test('undevelop'); await route(); }),
+      run('Reset my roll', async () => {
+        await api.test('reset');
+        for (const k of [`developed:${slug}`, `cam-native:${slug}`]) { try { localStorage.removeItem(k); } catch { /* */ } }
+        await route();
+      }),
+      say));
+  document.body.append(panel);
+}
+
+// a stand-in frame for testing: a warm gradient with the frame number, so test rolls are easy to read
+async function testFrame(n) {
+  const c = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), g = c.getContext('2d');
+  const hue = (n * 37) % 360;
+  const grad = g.createLinearGradient(0, 0, 900, 1200);
+  grad.addColorStop(0, `hsl(${hue} 45% 62%)`); grad.addColorStop(1, `hsl(${(hue + 50) % 360} 40% 30%)`);
+  g.fillStyle = grad; g.fillRect(0, 0, 900, 1200);
+  g.fillStyle = 'rgba(255,255,255,.9)'; g.font = '260px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(String(n), 450, 560);
+  g.font = '40px system-ui, sans-serif'; g.fillText('test frame', 450, 760);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+}

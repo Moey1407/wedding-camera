@@ -8,6 +8,9 @@ import { api } from './api.js';
 const MAX_EDGE = 2048, QUALITY = 0.85;
 const inAppBrowser = /Instagram|FBAN|FBAV|Line\/|Snapchat|TikTok|WhatsApp/i.test(navigator.userAgent);
 const canLive = !inAppBrowser && !!navigator.mediaDevices?.getUserMedia;
+// remember on this phone when the live camera failed, so later visits open the phone's camera on the first tap
+const NATIVE_KEY = `cam-native:${location.pathname.split('/')[2]}`;
+const rememberedNative = (() => { try { return localStorage.getItem(NATIVE_KEY) === '1'; } catch { return false; } })();
 
 export function cameraView({ event, left, negative = true, onDone, tabs }) {
   let frame = event.frames - left + 1, facing = 'environment', stream = null, flashOn = true, rolling = null;
@@ -74,7 +77,7 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
   // The lens opens on the first press, because phones only trust camera requests that come from a tap.
   // If the camera is refused (or this is an app's built-in browser) the shutter quietly opens the
   // phone's own camera instead: no error screen, the same 27 frames.
-  let mode = canLive ? 'capped' : 'native', opening = null;
+  let mode = canLive && !rememberedNative ? 'capped' : 'native', opening = null;
   async function start() {
     if (mode === 'native') return false;
     if (stream) return true;
@@ -88,8 +91,10 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
       await video.play().catch(() => {});
       if (mode !== 'live') { mode = 'live'; gate.classList.add('open'); view.classList.remove('capped'); }
       return true;
-    } catch {
+    } catch (err) {
       mode = 'native';
+      try { localStorage.setItem(NATIVE_KEY, '1'); } catch { /* private mode */ }
+      api.diag({ what: 'camera', error: err?.name || 'unknown', message: String(err?.message || '').slice(0, 120) });
       flipBtn.hidden = true;
       view.classList.remove('capped');
       return false;
@@ -187,8 +192,9 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
   if (left < event.frames) api.reel().then(r => { const f = r.frames.at(-1); if (f && !last.style.backgroundImage) last.style.backgroundImage = `url(${api.photoUrl(f.id)})`; }).catch(() => {});
   // if the camera was allowed before, open the lens straight away; if it was refused, the very first tap
   // opens the phone's own camera (no second tap needed)
+  if (rememberedNative) view.classList.remove('capped');
   if (canLive) navigator.permissions?.query({ name: 'camera' }).then(p => {
-    if (p.state === 'granted') open();
+    if (p.state === 'granted') { try { localStorage.removeItem(NATIVE_KEY); } catch { /* */ } mode = 'capped'; view.classList.add('capped'); open(); }
     else if (p.state === 'denied') { mode = 'native'; view.classList.remove('capped'); }
   }, () => {});
 }

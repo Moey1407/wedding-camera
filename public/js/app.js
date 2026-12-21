@@ -6,6 +6,7 @@ import { cameraView } from './camera.js';
 import { sheetView } from './sheet.js';
 import { albumView } from './album.js';
 import { applyLook } from './look.js';
+import { testPanel } from './testpanel.js';
 
 const sub = location.pathname.split('/')[3] || '';
 
@@ -80,6 +81,7 @@ export async function route() {
   }
   const { event, me } = state;
   applyLook(event.look);
+  testPanel(state, route);
   document.title = `${event.nameA} & ${event.nameB}`;
   const want = location.pathname.split('/')[3] || sub;
 

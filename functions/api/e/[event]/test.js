@@ -1,0 +1,28 @@
+// POST /api/e/:event/test — test-site helpers so Mo can try every screen without shooting 27 frames.
+// Only works when the server runs with TEST_MODE=1 (the Render test site), never on the real deploy.
+// Body: { action }: 'reset' clears this guest's roll, circles and note; 'develop' opens every roll now;
+// 'undevelop' puts the develop time back to tomorrow.
+import { context, json, fail } from '../../../../server/http.js';
+
+export async function onRequestPost(ctx) {
+  if (ctx.env.TEST_MODE !== '1') return fail(404, 'not found');
+  const { event, guest, error } = await context(ctx);
+  if (error) return error;
+  if (!guest) return fail(401, 'join the wedding first');
+  let b = {};
+  try { b = await ctx.request.json(); } catch { /* */ }
+  if (b.action === 'develop' || b.action === 'undevelop') {
+    const at = b.action === 'develop' ? new Date().toISOString() : new Date(Date.now() + 864e5).toISOString();
+    await ctx.env.DB.prepare("UPDATE events SET develop_at = ?, develop_mode = 'later' WHERE id = ?").bind(at, event.id).run();
+    return json({ ok: true, developAt: at });
+  }
+  if (b.action !== 'reset') return fail(400, 'unknown action');
+  const { results } = await ctx.env.DB.prepare('SELECT r2_key FROM photos WHERE guest_id = ?').bind(guest.id).all();
+  await Promise.all(results.map(r => ctx.env.PHOTOS.delete(r.r2_key)));
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare('DELETE FROM circles WHERE guest_id = ?').bind(guest.id),
+    ctx.env.DB.prepare('DELETE FROM photos WHERE guest_id = ?').bind(guest.id),
+    ctx.env.DB.prepare('UPDATE guests SET note = NULL WHERE id = ?').bind(guest.id)
+  ]);
+  return json({ ok: true, event: event.id });
+}

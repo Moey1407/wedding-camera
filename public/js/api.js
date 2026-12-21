@@ -15,6 +15,8 @@ export const api = {
   state: () => call(''),
   join: name => send('POST', '/join', { name }),
   note: note => send('PUT', '/note', { note }),
+  test: action => send('POST', '/test', { action }),
+  diag: info => fetch(`${base}/diag`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...info, ua: navigator.userAgent.slice(0, 160) }), keepalive: true }).catch(() => {}),
   roll: () => call('/roll'),
   reel: () => call('/reel'),
   circle: ids => send('PUT', '/circles', { ids }),

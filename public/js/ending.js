@@ -36,7 +36,8 @@ export async function rollEnd({ event, onDone }) {
     const leave = () => { done.stop(); removeEventListener('popstate', leave); };
     addEventListener('popstate', leave);
     seal.addEventListener('click', leave); skip.addEventListener('click', leave);
-  } catch {
+  } catch (err) {
+    api.diag({ what: 'canister', error: err?.name || 'unknown', message: String(err?.message || '').slice(0, 120) });
     view.classList.add('settled');   // no WebGL on this phone: just the note
   }
 }

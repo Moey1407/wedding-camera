@@ -8,4 +8,4 @@ EXISTS=$(npx wrangler d1 execute wedcam --local --json --command "SELECT COUNT(*
 if [ "$EXISTS" = "0" ]; then
   node scripts/new-event.mjs "$EVENT_SLUG" "$NAME_A" "$NAME_B" "$MONOGRAM" "$DEVELOP_AT"
 fi
-exec npx wrangler pages dev public --port "${PORT:-7860}" --ip 0.0.0.0
+exec npx wrangler pages dev public --port "${PORT:-7860}" --ip 0.0.0.0 --binding TEST_MODE="${TEST_MODE:-0}"

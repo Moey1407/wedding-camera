@@ -35,7 +35,7 @@ export async function onRequestGet(ctx) {
                 WHERE p.event_id = ? AND p.deleted = 0 ORDER BY p.taken_at DESC LIMIT 8`).bind(event.id).all(),
     db.prepare(`SELECT name, note FROM guests WHERE event_id = ? AND note IS NOT NULL ORDER BY rowid`).bind(event.id).all()
   ]);
-  return json({ event: publicEvent(event), stats, recent: recent.results, notes: notes.results });
+  return json({ event: publicEvent(event, ctx.env), stats, recent: recent.results, notes: notes.results });
 }
 
 export async function onRequestPut(ctx) {

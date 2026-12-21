@@ -14,6 +14,7 @@ RUN mkdir -p public/fonts \
  && cp node_modules/@fontsource/newsreader/files/newsreader-latin-400-italic.woff2 public/fonts/ \
  && chown -R 1000:1000 /app
 USER 1000
-ENV EVENT_SLUG=naadira-muhammed NAME_A=Naadira NAME_B=Muhammed MONOGRAM="N&M" DEVELOP_AT=2027-03-14T09:00:00+02:00 PORT=7860
+ENV EVENT_SLUG=naadira-muhammed NAME_A=Naadira NAME_B=Muhammed MONOGRAM="N&M" DEVELOP_AT=2027-03-14T09:00:00+02:00 PORT=7860 \
+    TEST_MODE=1
 EXPOSE 7860
 CMD ["sh", "scripts/start.sh"]
