@@ -10,7 +10,7 @@ export async function onRequestGet(ctx) {
     // the ids of shots already on the server let the phone avoid counting a photo twice while its queue uploads
     const { results } = await ctx.env.DB.prepare('SELECT client_id FROM photos WHERE guest_id = ?').bind(guest.id).all();
     const used = results.length;
-    me = { name: guest.name, used, left: Math.max(0, event.frames - used), sent: results.map(r => r.client_id).filter(Boolean) };
+    me = { name: guest.name, table: guest.table_no, note: guest.note, used, left: Math.max(0, event.frames - used), sent: results.map(r => r.client_id).filter(Boolean) };
   }
   return json({
     event: publicEvent(event), role, me,

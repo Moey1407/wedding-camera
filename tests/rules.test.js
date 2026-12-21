@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isDeveloped, canSeeOwnRoll, canSeeAlbum, canSeePhoto, checkCircles, cleanName, looksLikeJpeg, EVENT_ID } from '../server/rules.js';
+import { cleanTable, cleanNote, cleanShotList, cleanLook, isDeveloped, canSeeOwnRoll, canSeeAlbum, canSeePhoto, checkCircles, cleanName, looksLikeJpeg, EVENT_ID } from '../server/rules.js';
 
 const ev = over => ({ develop_mode: 'later', develop_at: '2027-03-14T09:00:00+02:00', album: 'guests', own_roll: 'after', frames: 27, ...over });
 const before = Date.parse('2027-03-13T22:00:00+02:00'), after = Date.parse('2027-03-14T09:00:01+02:00');
@@ -41,4 +41,17 @@ describe('input', () => {
   it('names are trimmed, single-line and short', () => { expect(cleanName('  Thandi\n\tM ')).toBe('Thandi M'); expect(cleanName('x'.repeat(80))).toHaveLength(40); expect(cleanName('   ')).toBe(null); expect(cleanName(5)).toBe(null); });
   it('only real jpegs', () => { expect(looksLikeJpeg(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe(true); expect(looksLikeJpeg(new TextEncoder().encode('<svg>'))).toBe(false); });
   it('event ids are plain slugs', () => { expect(EVENT_ID.test('naadira-muhammed')).toBe(true); expect(EVENT_ID.test('../x')).toBe(false); expect(EVENT_ID.test('A')).toBe(false); });
+});
+
+describe('tables, notes, shot list, look', () => {
+  it('table numbers are whole numbers 1 to 300', () => { expect(cleanTable('12')).toBe(12); expect(cleanTable('0')).toBe(null); expect(cleanTable('3.5')).toBe(null); expect(cleanTable('x')).toBe(null); });
+  it('notes are trimmed, capped and stripped of control characters', () => { expect(cleanNote('  hi\u0007 ')).toBe('hi'); expect(cleanNote('a'.repeat(400)).length).toBe(280); expect(cleanNote('')).toBe(null); });
+  it('shot list keeps up to 30 short prompts', () => { expect(cleanShotList(['  the  first dance ', '', 5, 'cake'])).toEqual(['the first dance', 'cake']); expect(cleanShotList('x')).toBe(null); });
+  it('unknown look choices fall back to the defaults', () => expect(cleanLook({ palette: 'rose', type: 'nope', stamp: 'gold' })).toEqual({ palette: 'rose', type: 'classic', stamp: 'gold' }));
+  it('a hidden photo is gone for other guests but not for its taker', () => {
+    const e = { develop_mode: 'instant', develop_at: '2020-01-01', album: 'link', own_roll: 'after', frames: 27 }, ph = { guest_id: 'g1', deleted: 0, hidden: 1 };
+    expect(canSeePhoto(e, ph, { role: 'guest', guestId: 'g2' })).toBe(false);
+    expect(canSeePhoto(e, ph, { role: 'guest', guestId: 'g1' })).toBe(true);
+    expect(canSeePhoto(e, ph, { role: 'admin' })).toBe(true);
+  });
 });

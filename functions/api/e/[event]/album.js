@@ -9,11 +9,11 @@ export async function onRequestGet(ctx) {
   const q = (new URL(ctx.request.url).searchParams.get('q') || '').trim().slice(0, 40);
   const like = `%${q.replace(/[\\%_]/g, c => '\\' + c)}%`;
   const { results } = await ctx.env.DB.prepare(
-    `SELECT p.id, p.frame, p.taken_at AS takenAt, g.name AS by,
+    `SELECT p.id, p.frame, p.taken_at AS takenAt, g.name AS by, g.table_no AS tableNo, p.hidden,
        (SELECT COUNT(*) FROM circles c WHERE c.photo_id = p.id) AS circles
      FROM photos p JOIN guests g ON g.id = p.guest_id
-     WHERE p.event_id = ? AND p.deleted = 0 AND (? = '' OR g.name LIKE ? ESCAPE '\\')
+     WHERE p.event_id = ? AND p.deleted = 0 AND (p.hidden = 0 OR ? = 'admin') AND (? = '' OR g.name LIKE ? ESCAPE '\\')
      ORDER BY circles DESC, p.taken_at ASC LIMIT 2000`
-  ).bind(event.id, q, like).all();
+  ).bind(event.id, role, q, like).all();
   return json({ photos: results });
 }

@@ -66,6 +66,9 @@ export function publicEvent(e) {
     id: e.id, nameA: e.name_a, nameB: e.name_b, monogram: e.monogram, developAt: e.develop_at,
     developMode: e.develop_mode, filmLook: !!e.film_look, dateStamp: !!e.date_stamp,
     album: e.album, ownRoll: e.own_roll, frames: e.frames,
-    cardStyle: (() => { try { return JSON.parse(e.card_style || 'null'); } catch { return null; } })()
+    cardStyle: parse(e.card_style), shotList: parse(e.shot_list) || [], look: parse(e.look) || { palette: 'sage', type: 'classic', stamp: 'orange' }
   };
+}
+function parse(text) {
+  try { return JSON.parse(text || 'null'); } catch { return null; }
 }

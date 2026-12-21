@@ -1,6 +1,11 @@
 /* Design tokens: the only place colours, type, spacing and motion are defined. */
 @font-face { font-family: 'Gloock'; src: url(/fonts/gloock-latin-400-normal.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Newsreader'; src: url(/fonts/newsreader-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cormorant'; font-weight: 400 600; src: url(/fonts/cormorant-latin-500-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cormorant'; font-style: italic; font-weight: 400 600; src: url(/fonts/cormorant-latin-500-italic.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Instrument Serif'; src: url(/fonts/instrument-serif-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Instrument Serif'; font-style: italic; src: url(/fonts/instrument-serif-latin-400-italic.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Instrument Sans'; src: url(/fonts/instrument-sans-latin-400-normal.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Newsreader'; font-style: italic; src: url(/fonts/newsreader-latin-400-italic.woff2) format('woff2'); font-display: swap; }
 
 :root {
@@ -19,6 +24,7 @@
   --sage: #A3B59A;
   --sage-deep: #5E7558;
   --pencil: #B5CBAA;
+  --stamp: #F28A2E;
   --edge-print: #C9963E;   /* real film edge numbers */
   --line: #DDE2D8;
 

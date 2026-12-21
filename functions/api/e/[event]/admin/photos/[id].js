@@ -14,3 +14,16 @@ export async function onRequestDelete(ctx) {
   ]);
   return json({ ok: true });
 }
+
+// PATCH — the private hour: hide a photo from the album, or bring it back. Body: { hidden: true|false }.
+export async function onRequestPatch(ctx) {
+  const { event, role, error } = await context(ctx);
+  if (error) return error;
+  if (role !== 'admin') return fail(403, 'couple only');
+  let body;
+  try { body = await ctx.request.json(); } catch { return fail(400, 'send json'); }
+  if (typeof body?.hidden !== 'boolean') return fail(400, 'hidden must be true or false');
+  const res = await ctx.env.DB.prepare('UPDATE photos SET hidden = ? WHERE id = ? AND event_id = ? AND deleted = 0').bind(body.hidden ? 1 : 0, ctx.params.id, event.id).run();
+  if (!res.meta.changes) return fail(404, 'not found');
+  return json({ ok: true });
+}

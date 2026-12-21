@@ -105,7 +105,7 @@ export function sheetView({ event, frames, tabs }) {
     settle();
     if (!fly || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const from = sheet.querySelector(`img[data-id="${id}"]`).getBoundingClientRect(), to = print.getBoundingClientRect();
-    const ghost = h('img', { src: api.photoUrl(id), alt: '', class: `ghost ${event.filmLook ? 'film-look' : ''}` });
+    const ghost = h('img', { src: api.photoUrl(id), alt: '', class: `flyer ${event.filmLook ? 'film-look' : ''}` });
     ghost.style.cssText = `left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px`;
     document.body.append(ghost);
     print.style.visibility = 'hidden';

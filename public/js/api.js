@@ -13,7 +13,8 @@ const send = (method, path, body, headers = {}) =>
 
 export const api = {
   state: () => call(''),
-  join: name => send('POST', '/join', { name }),
+  join: (name, table) => send('POST', '/join', { name, table }),
+  note: note => send('PUT', '/note', { note }),
   roll: () => call('/roll'),
   reel: () => call('/reel'),
   circle: ids => send('PUT', '/circles', { ids }),
@@ -25,6 +26,7 @@ export const api = {
     save: body => send('PUT', '/admin/settings', body, { 'x-admin-key': key }),
     album: () => call('/album', { headers: { 'x-admin-key': key } }),
     remove: id => call(`/admin/photos/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'x-admin-key': key } }),
+    hide: (id, hidden) => send('PATCH', `/admin/photos/${encodeURIComponent(id)}`, { hidden }, { 'x-admin-key': key }),
     photo: async id => URL.createObjectURL(await (await fetch(`${base}/photo/${encodeURIComponent(id)}`, { headers: { 'x-admin-key': key } })).blob())
   })
 };

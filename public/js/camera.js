@@ -2,6 +2,7 @@
 import { h, mount, plural } from './dom.js';
 import * as queue from './queue.js';
 import { openReel } from './reel.js';
+import { rollEnd } from './ending.js';
 import { api } from './api.js';
 
 const MAX_EDGE = 2048, QUALITY = 0.85;
@@ -17,7 +18,8 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
   const track = h('div', { class: 'track' });
   // the lens cap: the couple's monogram on black until the first press opens the lens
   const cap = h('div', { class: 'cap', 'aria-hidden': 'true' }, h('span', {}, event.monogram));
-  const gate = h('div', { class: 'gate' }, video, cap, blink);
+  const review = h('div', { class: 'review', 'aria-hidden': 'true' });
+  const gate = h('div', { class: 'gate' }, video, cap, review, blink);
   const film = h('div', { class: 'film still' }, h('div', { class: 'holes t' }), h('div', { class: 'holes b' }), track, gate);
   const now = h('span', {}, String(left)), next = h('span', {}, String(left - 1));
   const drum = h('div', {}, now, next);
@@ -28,6 +30,11 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
     openReel({ event, onClose: () => { if (mode === 'live') start(); } });
   } });
   const pending = h('p', { class: 'pending', role: 'status' });
+  // the couple's shot list: one prompt at a time, changing with each frame
+  const prompts = event.shotList || [];
+  const prompt = h('p', { class: 'prompt', hidden: !prompts.length });
+  const showPrompt = () => { if (prompts.length) prompt.textContent = `Try: ${prompts[(frame - 1) % prompts.length]}`; };
+  showPrompt();
   const flashBtn = h('button', { type: 'button', hidden: true, 'aria-pressed': 'true', onclick: () => { flashOn = !flashOn; flashBtn.setAttribute('aria-pressed', flashOn); flashBtn.textContent = flashOn ? 'flash on' : 'flash off'; } }, 'flash on');
   const flipBtn = h('button', { type: 'button', onclick: flip, hidden: true }, 'selfie');
 
@@ -35,7 +42,7 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
     h('div', { class: 'bar' }, h('span', { class: 'mono' }, event.monogram), h('span', {}, flashBtn, flipBtn)),
     film,
     h('div', { class: 'ctl' }, h('div', { class: 'count' }, h('div', { class: 'drum' }, drum), h('small', {}, 'left')), shutter, last),
-    pending, tabs, flash);
+    prompt, pending, tabs, flash);
   mount(view, { tone: 'dark' });
   if (canLive) view.classList.add('capped');
 
@@ -73,7 +80,7 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
     if (stream) return true;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
-      if (!view.isConnected || document.hidden) { stop(); return false; }
+      if (!view.isConnected) { stop(); return false; }
       video.srcObject = stream;
       video.classList.toggle('mirror', facing === 'user');
       flashBtn.hidden = facing !== 'user';
@@ -117,7 +124,12 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
     const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * scale), height: Math.round(img.height * scale) });
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', QUALITY));
-    spend(blob);
+    // back from the phone's camera: the shot shows in the window for a moment, then the film winds on
+    const url = URL.createObjectURL(blob);
+    review.style.backgroundImage = `url(${url})`;
+    review.classList.add('on');
+    blink.classList.add('on'); setTimeout(() => blink.classList.remove('on'), 90);
+    setTimeout(() => { review.classList.remove('on'); spend(blob); }, 1100);
   }
 
   function spend(blob) {
@@ -128,7 +140,8 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
     rollCounter(left, left - 1);
     left -= 1; frame += 1;
     place();
-    if (left === 0) { shutter.disabled = true; setTimeout(() => { stop(); onDone(); }, 900); }
+    showPrompt();
+    if (left === 0) { shutter.disabled = true; setTimeout(() => { stop(); rollEnd({ event, onDone }); }, 900); }
   }
 
   async function shoot() {
@@ -172,6 +185,10 @@ export function cameraView({ event, left, negative = true, onDone, tabs }) {
   layout();
   // show the newest frame already on the server in the little window
   if (left < event.frames) api.reel().then(r => { const f = r.frames.at(-1); if (f && !last.style.backgroundImage) last.style.backgroundImage = `url(${api.photoUrl(f.id)})`; }).catch(() => {});
-  // if the camera was allowed before, open the lens straight away
-  if (canLive) navigator.permissions?.query({ name: 'camera' }).then(p => p.state === 'granted' && open(), () => {});
+  // if the camera was allowed before, open the lens straight away; if it was refused, the very first tap
+  // opens the phone's own camera (no second tap needed)
+  if (canLive) navigator.permissions?.query({ name: 'camera' }).then(p => {
+    if (p.state === 'granted') open();
+    else if (p.state === 'denied') { mode = 'native'; view.classList.remove('capped'); }
+  }, () => {});
 }

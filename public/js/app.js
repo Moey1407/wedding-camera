@@ -5,6 +5,7 @@ import * as queue from './queue.js';
 import { cameraView } from './camera.js';
 import { sheetView } from './sheet.js';
 import { albumView } from './album.js';
+import { applyLook } from './look.js';
 
 const sub = location.pathname.split('/')[3] || '';
 
@@ -30,7 +31,7 @@ function joinView(event) {
   const form = h('form', { class: 'view join', onsubmit: async e => {
     e.preventDefault(); go.disabled = true;
     try {
-      await api.join(name.value);
+      await api.join(name.value, new URLSearchParams(location.search).get('t'));
       form.classList.add('leave');
       await new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520));
       route();
@@ -78,6 +79,7 @@ export async function route() {
     return errorView(err.status === 404 ? 'This wedding camera doesn’t exist. Check the link on your table card.' : 'No signal right now. Your photos are safe on this phone.');
   }
   const { event, me } = state;
+  applyLook(event.look);
   document.title = `${event.nameA} & ${event.nameB}`;
   const want = location.pathname.split('/')[3] || sub;
 

@@ -5,12 +5,14 @@
   "main": "index.js",
   "scripts": {
     "start": "sh scripts/start.sh",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build": "esbuild src/canister.js --bundle --minify --format=esm --outfile=public/js/canister.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "jsqr": "^1.4.0",
     "pngjs": "^7.0.0",
     "vitest": "^3.2.7",
@@ -18,9 +20,13 @@
   },
   "private": true,
   "dependencies": {
+    "@fontsource/cormorant": "^5.3.1",
     "@fontsource/gloock": "^5.3.1",
+    "@fontsource/instrument-sans": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
     "@fontsource/newsreader": "^5.3.1",
     "qrcode-generator": "^2.0.4",
+    "three": "^0.188.0",
     "wrangler": "4.176.0"
   },
   "engines": {

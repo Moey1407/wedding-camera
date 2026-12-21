@@ -18,11 +18,11 @@ Rules from Mo (21 Dec):
 - [x] Tap-to-circle option for anyone who can't draw a circle; buzz on Android when a circle closes (Mo's idea 10)
 - [x] Drawn flowers removed from the sheet
 - [ ] "Your frame 14 made the front page" message to guests, with photo credits ("Photo: Thandi, table 12") (Mo's idea 1; needs the newspaper)
-- [ ] The couple's private hour as a moment: they see everything first (e.g. 06:00), swipe to keep or hide, guests' album opens at 07:00 (Mo's idea 4)
-- [ ] A note on the back of your roll: one pencil line a guest leaves when the roll ends (also feeds the newspaper's letters page)
+- [x] The couple's private hour: full-screen swipe through every photo, right keeps, left hides, undo; hidden photos leave the album but stay with their taker (Mo's idea 4)
+- [x] A note on the back of your roll, written when the roll ends; shows in the couple's Guest book (newspaper letters page still to do)
 - [x] Album sorted by circles, search by guest name
 - [x] During the night, tap the little frame by the shutter: your roll as a swipeable strip, negatives until it develops, tap to hold a frame
-- [ ] Canister at frame 27: when the roll ends it winds back into a canister with their names on the label (needs a real canister photo or 3D, not a drawing)
+- [x] Canister at frame 27: real 3D (three.js); your last frames ride the leader as negatives and wind in; the label carries their names
 
 ## 2. The newspaper
 - [ ] Newspaper export, print edition (PDF): front page from the most-circled frames, names from optional guest names, letters page from roll notes
@@ -39,7 +39,8 @@ Rules from Mo (21 Dec):
 - [x] Drawn flowers and glass edge removed from the table card (Mo: off until real pressings are scanned)
 - [ ] Real pressed flowers back on the card and sheet once Mariam's or Mo's pressings are scanned
 - [ ] "My three" card credit line for the app, as free advertising (Mo's idea 7; basic share done)
-- [ ] Table number in the QR code, so each card knows its table ("the dance from every table" later) (Mo's idea 8)
+- [x] Table number in the QR code: set how many tables, print one card per table; guests are linked to their table (Mo's idea 8)
+- [ ] "The dance from every table" view (later)
 
 ## 4. Quality
 - [ ] Real film colour: a colour table taken from real film plus a real grain scan, instead of the CSS contrast/sepia filter (Mo's idea 9)
@@ -51,10 +52,10 @@ Rules from Mo (21 Dec):
 ## 6. The couple's portal
 - [x] Settings: develop later / instantly, film look, date stamp, who sees the album, guests see own roll during / after
 - [x] Every photo with two-tap delete
-- [x] Tonight row: guests joined, frames shot, rolls finished, frames left
+- [x] Live dashboard (refreshes every 20 s): guests, frames shot, rolls finished, frames left, frames per table, the newest frames coming in
 - [x] Develop date and time, and Develop now (two taps)
-- [ ] Colour presets (sage and white, plus others) that every screen, card and export follows
-- [ ] Shot list: the couple writes prompts ("the first dance"), guests see one on their camera
+- [x] Look builder: colours (Sage & white, Dusty rose, Navy & gold, Champagne, Black & white), type (Classic, Romantic, Modern), date-stamp colour; every screen follows it
+- [x] Shot list: the couple writes prompts; guests see a different one under the camera each frame
 - [ ] Built-in scan check for the exact card they designed
 
 ## 7. Guests, the camera, and the welcome
@@ -63,7 +64,8 @@ Rules from Mo (21 Dec):
 - [x] Camera opens from a real tap on iPhone; if refused or in WhatsApp/Instagram, the shutter opens the phone's own camera
 - [x] Optional guest name; offline queue; 27 frames enforced on the server; no double counting while uploading
 - [x] Home-screen icon and app manifest
-- [ ] Mo to confirm the iPhone camera now works (Safari ▸ aA ▸ Website Settings ▸ Camera ▸ Ask if it still never asks)
+- [x] iPhone: if the camera was refused, the first tap now opens the phone's camera (no double tap), and the shot shows in the window then winds on
+- [ ] Mo's own phone still has the camera refused for this site: reset in Safari ▸ aA ▸ Website Settings ▸ Camera ▸ Allow to see the live viewfinder
 - [x] Drawn lavender sprig removed from the welcome
 - [ ] Swap the welcome's CSS film strip for a real scan (Mo: photograph real negatives on a laptop screen at full brightness). The camera's film frame stays for now (Mo)
 
