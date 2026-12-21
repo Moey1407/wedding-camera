@@ -1,6 +1,6 @@
 # Test host: runs the Cloudflare Pages app with its local database and photo store.
 # Data lives inside the container and is wiped when the Space restarts.
-FROM node:20-slim
+FROM node:22-slim
 RUN useradd -m -u 1001 app || true
 WORKDIR /app
 COPY package.json ./

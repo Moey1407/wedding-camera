@@ -15,8 +15,11 @@
   },
   "private": true,
   "dependencies": {
-    "wrangler": "^4.176.0",
+    "wrangler": "4.176.0",
     "@fontsource/gloock": "^5.3.1",
     "@fontsource/newsreader": "^5.3.1"
+  },
+  "engines": {
+    "node": ">=22.19"
   }
 }
