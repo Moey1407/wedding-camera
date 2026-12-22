@@ -8,9 +8,13 @@ import { api } from './api.js';
 const MAX_EDGE = 2048, QUALITY = 0.85;
 const inAppBrowser = /Instagram|FBAN|FBAV|Line\/|Snapchat|TikTok|WhatsApp/i.test(navigator.userAgent);
 const canLive = !inAppBrowser && !!navigator.mediaDevices?.getUserMedia;
-// remember on this phone when the live camera failed, so later visits open the phone's camera on the first tap
+// remember on this phone when the live camera failed, so later visits open the phone's camera on the first tap.
+// The value is the permission state at that moment, so a phone whose setting has changed since gets the live camera again.
 const NATIVE_KEY = `cam-native:${location.pathname.split('/')[2]}`;
-const rememberedNative = (() => { try { return localStorage.getItem(NATIVE_KEY) === '1'; } catch { return false; } })();
+const rememberedNative = () => { try { return localStorage.getItem(NATIVE_KEY); } catch { return null; } };
+const forgetNative = () => { try { localStorage.removeItem(NATIVE_KEY); } catch { /* private mode */ } };
+/** 'granted' | 'prompt' | 'denied' | 'unknown', without asking the person anything. */
+export const cameraPermission = () => navigator.permissions?.query({ name: 'camera' }).then(p => p.state, () => 'unknown') ?? Promise.resolve('unknown');
 
 export function cameraView({ event, left, liveLeft = 5, negative = true, onDone, tabs }) {
   let frame = event.frames - left + 1, facing = 'environment', stream = null, flashOn = true, rolling = null;
@@ -77,10 +81,11 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
   // The lens opens on the first press, because phones only trust camera requests that come from a tap.
   // If the camera is refused (or this is an app's built-in browser) the shutter quietly opens the
   // phone's own camera instead: no error screen, the same 27 frames.
-  let mode = canLive && !rememberedNative ? 'capped' : 'native', opening = null;
+  let mode = canLive && !rememberedNative() ? 'capped' : 'native', opening = null;
   async function start() {
     if (mode === 'native') return false;
     if (stream) return true;
+    const asked = performance.now();
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
       if (!view.isConnected) { stop(); return false; }
@@ -93,8 +98,12 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
       return true;
     } catch (err) {
       mode = 'native';
-      try { localStorage.setItem(NATIVE_KEY, '1'); } catch { /* private mode */ }
-      api.diag({ what: 'camera', error: err?.name || 'unknown', message: String(err?.message || '').slice(0, 120) });
+      // under ~300 ms means the phone refused without showing a question (a setting), longer means somebody tapped Don't Allow
+      const ms = Math.round(performance.now() - asked);
+      cameraPermission().then(state => {
+        try { localStorage.setItem(NATIVE_KEY, state); } catch { /* private mode */ }
+        api.diag({ what: `camera state ${state} after ${ms}ms`, error: err?.name || 'unknown', message: String(err?.message || '').slice(0, 120) });
+      });
       flipBtn.hidden = true;
       view.classList.remove('capped');
       return false;
@@ -229,9 +238,15 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
   if (left < event.frames) api.reel().then(r => { const f = r.frames.at(-1); if (f && !last.style.backgroundImage) last.style.backgroundImage = `url(${api.photoUrl(f.id)})`; }).catch(() => {});
   // if the camera was allowed before, open the lens straight away; if it was refused, the very first tap
   // opens the phone's own camera (no second tap needed)
-  if (rememberedNative) view.classList.remove('capped');
-  if (canLive) navigator.permissions?.query({ name: 'camera' }).then(p => {
-    if (p.state === 'granted') { try { localStorage.removeItem(NATIVE_KEY); } catch { /* */ } mode = 'capped'; view.classList.add('capped'); open(); }
-    else if (p.state === 'denied') { mode = 'native'; view.classList.remove('capped'); }
-  }, () => {});
+  if (rememberedNative()) view.classList.remove('capped');
+  if (canLive) cameraPermission().then(state => {
+    if (!view.isConnected) return;
+    if (state === 'denied') { mode = 'native'; view.classList.remove('capped'); return; }
+    const before = rememberedNative();
+    const settingChanged = before && before !== state && state !== 'unknown';
+    if (state !== 'granted' && !settingChanged) return;
+    forgetNative();
+    if (mode !== 'live') { mode = 'capped'; view.classList.add('capped'); }
+    if (state === 'granted') open();
+  });
 }

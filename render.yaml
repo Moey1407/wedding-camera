@@ -4,7 +4,7 @@ services:
     name: wedding-camera
     runtime: docker
     plan: free
-    healthCheckPath: /
+    healthCheckPath: /manifest.webmanifest
     envVars:
       - key: ADMIN_KEY          # the couple's secret; Render makes a random one, shown in the dashboard
         generateValue: true

@@ -11,7 +11,7 @@ export async function onRequestPost(ctx) {
   const clientId = ctx.request.headers.get('x-client-id') || '';
   if (!CLIENT_ID.test(clientId)) return fail(400, 'missing x-client-id');
 
-  if (!(await allow(ctx.env, `up:${clientIp(ctx.request)}`, 600, 3600))) return fail(429, 'too many uploads from here; try again later');
+  if (!(await allow(ctx.env, `up:${clientIp(ctx.request)}`, 8000, 3600))) return fail(429, 'too many uploads from here; try again later');
   const db = ctx.env.DB;
   const existing = await db.prepare('SELECT id, frame FROM photos WHERE guest_id = ? AND client_id = ?').bind(guest.id, clientId).first();
   if (existing) return json({ id: existing.id, frame: existing.frame, repeat: true });

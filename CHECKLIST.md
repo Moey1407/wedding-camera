@@ -77,7 +77,7 @@ Rules from Mo (21 Dec):
 ## 8. Before the wedding
 - [ ] Real-phone tests: iPhone Safari, Android Chrome, WhatsApp/Instagram browsers, dark room, Names QR with real scanners
 - [x] Plain-words privacy page (POPIA), linked from the welcome; guests can delete every photo they took
-- [x] Rate limits: 40 new cameras an hour per network, 600 uploads an hour per network
+- [x] Rate limits per network, set high enough for the whole wedding on one venue WiFi (400 new cameras, 8 000 uploads an hour); the 27-frame limit per guest is what really holds
 - [ ] Real deploy on Cloudflare with a domain (Mo: domain + Cloudflare account)
 
 ## Parked

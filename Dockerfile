@@ -12,6 +12,7 @@ RUN mkdir -p public/fonts \
  && cp node_modules/@fontsource/gloock/files/gloock-latin-400-normal.woff2 public/fonts/ \
  && cp node_modules/@fontsource/newsreader/files/newsreader-latin-400-normal.woff2 public/fonts/ \
  && cp node_modules/@fontsource/newsreader/files/newsreader-latin-400-italic.woff2 public/fonts/ \
+ && npx wrangler pages functions build functions --outdir dist \
  && chown -R 1000:1000 /app
 USER 1000
 ENV EVENT_SLUG=naadira-muhammed NAME_A=Naadira NAME_B=Muhammed MONOGRAM="N&M" DEVELOP_AT=2027-03-14T09:00:00+02:00 PORT=7860 \
