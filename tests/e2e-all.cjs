@@ -47,9 +47,14 @@ const SAMPLES = '/home/claude/rollmock/f/';
   await p.screenshot({ path: OUT + 'a2-roll.png' });
   await p.click('.lightbox img[data-id] >> nth=0'); await p.waitForTimeout(1500);
   console.log('viewer shows live clip:', await p.$('.viewer video, .viewer canvas') !== null, '| stamp:', await p.$eval('.viewer .stamp', e => e.textContent).catch(() => 'none'));
-  await p.screenshot({ path: OUT + 'a3-viewer-live.png' }); await p.click('.viewer .btn');
+  await p.screenshot({ path: OUT + 'a3-viewer-live.png' }); await p.click('.viewer >> text=Close'); await p.waitForTimeout(500);
   const dl = p.waitForEvent('download'); await p.click('text=Download my roll'); const myRoll = await dl;
   console.log('my roll zip:', myRoll.suggestedFilename(), fs.statSync(await myRoll.path()).size, 'bytes');
+
+  // circling somebody else's photo in the album, and taking it back; your own can't be circled there
+  const album = (await (await p.request.get(BASE + '/api' + E + '/album')).json()).photos, theirs = album.find(x => !x.mine), own = album.find(x => x.mine);
+  const pick = async (id, on) => { const r = await p.request.put(BASE + '/api' + E + '/pick/' + id, { data: { on } }); return `${r.status()}:${(await r.json()).circles ?? '-'}`; };
+  console.log('album circle, was', theirs.circles, '→', await pick(theirs.id, true), 'again', await pick(theirs.id, true), 'off', await pick(theirs.id, false), 'own', await pick(own.id, true));
 
   // the paper, as a guest
   await p.goto(BASE + E + '/paper'); await p.waitForSelector('.paper .lead img'); await p.waitForTimeout(3500);
@@ -59,15 +64,16 @@ const SAMPLES = '/home/claude/rollmock/f/';
   // the couple: paper with their key, exports, scan check
   const c = await b.newPage({ viewport: { width: 1280, height: 1000 }, acceptDownloads: true }); watch(c);
   await c.goto(BASE + E + '/paper#' + KEY); await c.waitForSelector('.paper .lead img'); console.log('couple paper ok');
-  await c.goto(BASE + E + '/couple#' + KEY); await c.waitForSelector('.exports');
-  for (const [label, wait] of [['Every original (zip)', 30000], ['Bordered prints (zip)', 90000]]) {
-    const d = c.waitForEvent('download', { timeout: wait }); await c.click(`text=${label}`); const f = await d;
+  await c.goto(BASE + E + '/couple#' + KEY); await c.waitForSelector('.portal-nav');
+  await c.click('.portal-nav >> text=Keepsakes');
+  for (const [label, wait] of [['originals', 60000], ['prints', 180000]]) {
+    const d = c.waitForEvent('download', { timeout: wait }); await c.click(`[aria-label="Download ${label}"]`); const f = await d;
     console.log(label, '→', f.suggestedFilename(), fs.statSync(await f.path()).size, 'bytes');
-    if (label.startsWith('Bordered')) fs.copyFileSync(await f.path(), OUT + 'prints.zip');
+    if (label === 'prints') fs.copyFileSync(await f.path(), OUT + 'prints.zip');
   }
-  const film = c.waitForEvent('download', { timeout: 120000 }); await c.click('text=Short film (about 30 s)'); const ff = await film;
+  const film = c.waitForEvent('download', { timeout: 180000 }); await c.click('[aria-label="Download short film"]'); const ff = await film;
   console.log('film →', ff.suggestedFilename(), fs.statSync(await ff.path()).size, 'bytes'); fs.copyFileSync(await ff.path(), OUT + 'film.' + ff.suggestedFilename().split('.').pop());
-  await c.click('text=Check it scans'); await c.waitForFunction(() => /Scan check|Couldn/.test(document.querySelector('[role=status]')?.textContent || ''), null, { timeout: 30000 });
+  await c.click('.portal-nav >> text=Table cards'); await c.click('text=Check it scans'); await c.waitForFunction(() => /Scan check|Couldn/.test(document.querySelector('[role=status]')?.textContent || ''), null, { timeout: 30000 });
   console.log('scan check:', await c.$eval('[role=status]', e => e.textContent));
 
   // privacy: delete everything I took

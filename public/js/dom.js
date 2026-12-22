@@ -25,22 +25,28 @@ export function mount(view, { tone = 'paper', dark = false } = {}) {
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue(TONES[tone]).trim());
   const app = document.getElementById('app');
   app.replaceChildren(view);
+  scrollTo(0, 0);
   return view;
+}
+
+/** 9 am, 9:30 pm, or 21:30 where people use the 24-hour clock. */
+export function time(d) {
+  const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return /[ap]\.?m/i.test(t) ? t.replace(':00', '').replace(/\s*([ap])\.?m\.?/i, (_, x) => `\u00a0${x.toLowerCase()}m`) : t;
 }
 
 /** Times come from the server in UTC; show them in the phone's own time. */
 export function clock(utc) {
-  const d = new Date(utc.replace(' ', 'T') + 'Z');
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return time(new Date(utc.replace(' ', 'T') + 'Z'));
 }
 
 /** "today at 09:00", "tomorrow at 09:00", or "on Sunday 14 March at 09:00", in the phone's own time. */
 export function day(iso, now = new Date()) {
-  const d = new Date(iso), time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const d = new Date(iso), at = time(d);
   const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5);
-  if (days === 0) return `today at ${time}`;
-  if (days === 1) return `tomorrow at ${time}`;
-  return `on ${d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })} at ${time}`;
+  if (days === 0) return `today at ${at}`;
+  if (days === 1) return `tomorrow at ${at}`;
+  return `on ${d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })} at ${at}`;
 }
 
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;

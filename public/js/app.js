@@ -3,7 +3,9 @@ import { h, mount, day } from './dom.js';
 import { api, slug } from './api.js';
 import * as queue from './queue.js';
 import { cameraView } from './camera.js';
-import { sheetView } from './sheet.js';
+import { sheetView, seenRoll } from './sheet.js';
+import { openTin } from './ending.js';
+import { tin } from './tin.js';
 import { albumView } from './album.js';
 import { applyLook } from './look.js';
 import { testPanel } from './testpanel.js';
@@ -18,7 +20,7 @@ function tabsFor(state, current) {
   if (state.album) links.push(['album', 'Album']);
   if (state.album && state.developed) links.push(['paper', 'Paper']);
   if (links.length < 2) return null;
-  return h('nav', { class: 'tabs', 'aria-label': 'Sections' }, links.map(([to, label]) =>
+  return h('nav', { class: current === 'camera' || !current ? 'tabs' : 'tabs dock', 'aria-label': 'Sections' }, links.map(([to, label]) =>
     h('a', { href: `/e/${slug}/${to}`, 'aria-current': to === current ? 'page' : false, onclick: e => { e.preventDefault(); history.pushState(null, '', `/e/${slug}/${to}`); route(); } }, label)));
 }
 
@@ -51,7 +53,6 @@ function joinView(event) {
   mount(form, { tone: 'sage' });
 }
 
-// Before the develop time: a countdown, so waiting for the morning is part of it.
 // How photos are used, in plain words, and a way to delete everything you took.
 function privacyView(state) {
   const e = state.event, couple = `${e.nameA} and ${e.nameB}`;
@@ -66,16 +67,17 @@ function privacyView(state) {
   const p = text => h('p', {}, text);
   mount(h('section', { class: 'view privacy' },
     h('h1', { class: 'display' }, 'Your photos'),
-    p(`This camera belongs to ${couple}'s wedding. The photos you take go to them; they decide who else sees them, and they can delete any photo.`),
+    p(`This camera belongs to ${couple}’s wedding. The photos you take go to them; they decide who else sees them, and they can delete any photo.`),
     p('What is kept: the photos you take (and short clips if you hold the shutter), the first name you typed if you typed one, the frames you circle, the note on the back of your roll, and a random code in a cookie so this phone keeps its own roll. Nothing else: no email, no phone number, no location.'),
     p(`Who sees them: ${couple} first. After the photos develop, other guests see them only if the couple open the album, and never the ones the couple hide.`),
-    p(`How long: until ${couple} delete them. You can delete every photo you took, now, below.`),
+    p(`How long: until ${couple} delete them. You can delete every photo you took with the button below.`),
     p(`Questions or a photo you want gone: ask ${couple}.`),
     state.me ? del : null, said,
     h('p', { class: 'small' }, 'Kept under South Africa’s Protection of Personal Information Act (POPIA). This is a plain-words summary, not legal advice.'),
     h('a', { href: `/e/${slug}`, class: 'small', onclick: ev => { ev.preventDefault(); history.pushState(null, '', `/e/${slug}`); route(); } }, 'Back to the camera')), { tone: 'paper' });
 }
 
+// Before the develop time: your tin, closed and waiting, over a countdown to the morning. Drag the tin to turn it.
 function sealedView(state) {
   const e = state.event, at = Date.parse(e.developAt);
   const clockEl = h('p', { class: 'countdown', 'aria-live': 'off' });
@@ -83,16 +85,17 @@ function sealedView(state) {
     const ms = at - Date.now();
     if (ms <= 0) return route();
     const s = Math.floor(ms / 1000), hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = s % 60;
-    clockEl.textContent = hh >= 48 ? `${Math.round(hh / 24)} days` : `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    clockEl.textContent = hh >= 48 ? `${Math.floor(hh / 24)} days` : `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
     setTimeout(() => clockEl.isConnected && tick(), 1000 - (Date.now() % 1000));
   };
-  mount(h('section', { class: 'view sealed' },
-    h('span', { class: 'mono' }, e.monogram),
+  const stage = h('div', { class: 'canister', 'aria-hidden': 'true' });
+  mount(h('section', { class: 'view sealed waiting' }, stage,
     h('h1', { class: 'display' }, state.me?.left === 0 ? 'Your roll is sealed' : 'Waiting to develop'),
     clockEl,
-    h('p', { class: 'lede', style: 'margin-inline:auto' }, `Your roll develops ${day(e.developAt)}. ${e.nameA} and ${e.nameB} see theirs first.`),
+    h('p', { class: 'lede' }, `It develops ${day(e.developAt)}.`),
     tabsFor(state, '')), { tone: 'dark' });
   tick();
+  tin(stage, { event: e, mode: 'rest' }).then(t => { stage.classList.add('up'); t?.idle(); });
 }
 
 function errorView(text) {
@@ -115,7 +118,7 @@ export async function route() {
   if (want === 'privacy') return privacyView(state);
   if (!me) {
     if (state.album && want === 'paper') return paperView({ tabs: null });
-    return state.album && want === 'album' ? albumView({ event, tabs: null }) : joinView(event);
+    return state.album && want === 'album' ? albumView({ event, tabs: null, member: false }) : joinView(event);
   }
   if (want === 'album' && state.album) return albumView({ event, tabs: tabsFor(state, 'album') });
   if (want === 'paper' && state.album) return paperView({ tabs: tabsFor(state, 'paper') }).catch(() => errorView('The paper isn’t out yet.'));
@@ -125,6 +128,7 @@ export async function route() {
   const showRoll = async () => {
     const roll = await api.roll();
     if (roll.sealed) return false;
+    if (state.developed && !state.canShoot && roll.frames.length && !seenRoll()) await openTin({ event, frames: roll.frames });
     sheetView({ event, frames: roll.frames, tabs: tabsFor(state, 'roll') });
     return true;
   };

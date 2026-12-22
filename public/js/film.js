@@ -74,29 +74,54 @@ function draw(source, w, hgt, seed) {
 
 async function render(src, maxEdge) {
   if (!gl && !setup()) return null;
-  await (lutReady ||= loadLut());
-  const im = new Image(); im.crossOrigin = 'anonymous'; im.src = src; await im.decode();
-  const scale = Math.min(1, maxEdge / Math.max(im.naturalWidth, im.naturalHeight));
-  const w = Math.round(im.naturalWidth * scale), hgt = Math.round(im.naturalHeight * scale);
-  draw(im, w, hgt, (src.length * 7.31) % 10);
-  return new Promise(r => gl.canvas.toBlob(r, 'image/jpeg', 0.9));
+  const im = new Image(); im.src = src;
+  await Promise.all([lutReady ||= loadLut(), im.decode()]);   // downloads run side by side; only the drawing waits its turn
+  return inTurn(() => {
+    const scale = Math.min(1, maxEdge / Math.max(im.naturalWidth, im.naturalHeight));
+    draw(im, Math.round(im.naturalWidth * scale), Math.round(im.naturalHeight * scale), (src.length * 7.31) % 10);
+    return new Promise(r => gl.canvas.toBlob(r, 'image/jpeg', 0.9));
+  });
 }
+const inTurn = fn => { const run = chain.then(fn); chain = run.then(() => {}, () => {}); return run; };
 
 /** The photo with the film look, as a blob, at up to maxEdge pixels. Null if this phone can't. */
-export function filmBlob(src, maxEdge = 2048) {
-  const run = chain.then(() => render(src, maxEdge)).catch(() => null);
-  chain = run.then(() => {}, () => {});
-  return run;
+export const filmBlob = (src, maxEdge = 2048) => render(src, maxEdge).catch(() => null);
+
+/** The one size every grid uses, so a photo is only developed once however many screens show it. */
+export const SMALL = 720;
+
+/** The address to show for a photo: filmed when the look is on. One processed copy per photo and size. */
+export function filmUrl(src, on, maxEdge = SMALL) {
+  if (!on) return Promise.resolve(src);
+  const key = `${src}@${maxEdge}`;
+  if (!cache.has(key)) cache.set(key, filmBlob(src, maxEdge).then(b => b ? URL.createObjectURL(b) : src));
+  return cache.get(key);
 }
 
-/** Show a photo in an <img>, with the film look when it's on. One processed copy per photo and size. */
-export function showFilm(img, src, on, maxEdge = 900) {
-  if (!on) { img.src = src; return; }
-  const key = `${src}@${maxEdge}`;
-  if (cache.has(key)) { cache.get(key).then(u => { img.src = u || src; }); return; }
-  const job = filmBlob(src, maxEdge).then(b => b ? URL.createObjectURL(b) : null);
-  cache.set(key, job);
-  job.then(u => { img.src = u || src; });
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const near = new IntersectionObserver(list => list.forEach(e => { if (e.isIntersecting) { near.unobserve(e.target); jobs.get(e.target)?.(); jobs.delete(e.target); } }), { rootMargin: '500px' });
+const jobs = new WeakMap();
+/** Run something once, when an element is about to be seen. */
+export function whenNear(el, fn) { jobs.set(el, fn); near.observe(el); }
+
+/**
+ * Show a photo in an <img>: an empty frame first (never a broken-picture icon), then it fades in.
+ * getSrc may be an address or a function returning one. Resolves when the picture is up.
+ */
+export function showFilm(img, getSrc, on, { edge = SMALL, lazy = true } = {}) {
+  img.src = BLANK;
+  img.classList.add('loading');
+  return new Promise(done => {
+    const go = async () => {
+      try {
+        img.src = await filmUrl(typeof getSrc === 'function' ? await getSrc() : getSrc, on, edge);
+        await img.decode();
+      } catch { /* deleted, or no signal: the empty frame stays */ }
+      img.classList.remove('loading');
+      done(img);
+    };
+    lazy ? whenNear(img, go) : go();
+  });
 }
 
 /** A live photo with the film look: the clip is drawn frame by frame through the same film, into a canvas. */

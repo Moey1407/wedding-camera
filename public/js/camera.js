@@ -48,8 +48,9 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
   const view = h('section', { class: 'view cam' },
     h('div', { class: 'bar' }, h('span', { class: 'mono' }, event.monogram), h('span', {}, flashBtn, flipBtn)),
     film,
+    h('div', { class: 'say' }, prompt, pending),
     h('div', { class: 'ctl' }, h('div', { class: 'count' }, h('div', { class: 'drum' }, drum), h('small', {}, 'left')), shutter, last),
-    prompt, pending, tabs, flash);
+    tabs, flash);
   mount(view, { tone: 'dark' });
   if (canLive) view.classList.add('capped');
 
@@ -155,6 +156,7 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
     left -= 1; frame += 1;
     place();
     showPrompt();
+    if (left === 3) import('./canister.js').catch(() => {});   // fetch the 3D tin before it's needed
     if (left === 0) { shutter.disabled = true; setTimeout(() => { stop(); rollEnd({ event, onDone }); }, recording ? 3400 : 900); }
     return cid;
   }
@@ -187,7 +189,7 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
       if (!long || !(await shotCid)) return;
       liveLeft -= 1;
       queue.addLive(await shotCid, new Blob(chunks, { type: liveMime.split(';')[0] }));
-      pending.textContent = `Live photo kept · ${liveLeft} left`;
+      pending.textContent = `Live photo kept, ${liveLeft} left`;
       setTimeout(() => { if (pending.textContent.startsWith('Live')) pending.textContent = ''; }, 2500);
     };
     rec.start();
@@ -235,7 +237,7 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
   if (left <= 0) shutter.disabled = true;
   layout();
   // show the newest frame already on the server in the little window
-  if (left < event.frames) api.reel().then(r => { const f = r.frames.at(-1); if (f && !last.style.backgroundImage) last.style.backgroundImage = `url(${api.photoUrl(f.id)})`; }).catch(() => {});
+  if (left < event.frames) api.reel().then(r => { const f = r.frames.at(-1); if (f && !last.style.backgroundImage) last.style.backgroundImage = `url(${api.photoUrl(f.id, true)})`; }).catch(() => {});
   // if the camera was allowed before, open the lens straight away; if it was refused, the very first tap
   // opens the phone's own camera (no second tap needed)
   if (rememberedNative()) view.classList.remove('capped');

@@ -1,14 +1,19 @@
 // The morning: your roll as a contact sheet on a lightbox.
 // Draw round your best three with a grease pencil; each one lifts off as a print and settles at the top.
-// Press and hold a frame for a loupe, like checking a real contact sheet. Circles save as you go.
+// Press and hold a frame for a loupe, like checking a real contact sheet. Tap one to see it big and circle it there.
+// Circles save as you go.
 import { h, mount, clock } from './dom.js';
 import { api, slug } from './api.js';
 import { viewer } from './viewer.js';
-import { showFilm } from './film.js';
+import { showFilm, filmUrl } from './film.js';
 import { originalsZip, download } from './exports.js';
 
 const MAX = 3, NS = 'http://www.w3.org/2000/svg', HOLD = 320;
 const buzz = ms => navigator.vibrate?.(ms);   // Android buzzes; iPhone browsers don't allow it
+
+const SEEN = `developed:${slug}`;
+/** Has this phone already watched its roll develop? */
+export const seenRoll = () => { try { return localStorage.getItem(SEEN) === '1'; } catch { return false; } };
 
 export function sheetView({ event, frames, tabs }) {
   const circles = new Map(); // photo id -> { path, pts }, in the order they were circled
@@ -17,9 +22,12 @@ export function sheetView({ event, frames, tabs }) {
   ink.setAttribute('class', 'ink');
   ink.innerHTML = '<defs><filter id="wax" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter></defs>';
 
-  const cells = frames.map(f => h('div', { class: 'cell' },
-    filmed(h('img', { alt: `Frame ${f.frame}`, 'data-id': f.id, decoding: 'async', draggable: 'false' }), api.photoUrl(f.id), event.filmLook, 520),
-    h('b', {}, String(f.frame)), f.live ? h('span', { class: 'live-mark' }, 'LIVE') : null));
+  const shown = new Map(); // photo id -> a promise that settles when its picture is up
+  const cells = frames.map(f => {
+    const img = h('img', { alt: `Frame ${f.frame}`, 'data-id': f.id, draggable: 'false', role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); look(f.id); } } });
+    shown.set(f.id, showFilm(img, api.photoUrl(f.id, true), event.filmLook, { lazy: false }));
+    return h('div', { class: 'cell' }, img, h('b', {}, String(f.frame)), f.live ? h('span', { class: 'live-mark' }, 'LIVE') : null);
+  });
   const loupe = h('div', { class: 'loupe', 'aria-hidden': 'true' });
   // a short roll gets bigger frames, so the sheet always fills the screen
   const cols = frames.length <= 4 ? 2 : frames.length <= 12 ? 3 : 4;
@@ -30,21 +38,12 @@ export function sheetView({ event, frames, tabs }) {
   const share = h('button', { class: 'share', type: 'button', hidden: true, onclick: () => shareThree() }, 'Share my three');
   const shelf = h('div', { class: 'shelf', hidden: true }, prints, share);
 
-  let tapMode = false;
-  const tapToggle = h('button', { class: 'tap-mode', type: 'button', 'aria-pressed': 'false', onclick: () => {
-    tapMode = !tapMode;
-    tapToggle.setAttribute('aria-pressed', String(tapMode));
-    tapToggle.textContent = tapMode ? 'Tapping circles a frame. Tap here to draw instead' : 'Can’t draw a circle? Tap to circle instead';
-  } }, 'Can’t draw a circle? Tap to circle instead');
-
   const view = h('section', { class: 'view roll' },
     h('header', { class: 'roll-head' },
-      h('p', { class: 'kicker' }, `${event.nameA} & ${event.nameB}`),
       h('h1', {}, 'Your roll'), status),
     shelf,
     frames.length ? sheet : h('p', { class: 'lede' }, 'Your roll is empty. Nothing was taken on this phone.'),
-    frames.length ? tapToggle : null,
-    frames.length ? h('button', { class: 'tap-mode', type: 'button', onclick: async e => {
+    frames.length ? h('button', { class: 'quiet', type: 'button', onclick: async e => {
       const b = e.currentTarget; b.disabled = true; say('Getting your photos…');
       try {
         const z = await originalsZip(frames.map(f => ({ ...f, by: 'me' })), async id => (await fetch(api.photoUrl(id), { credentials: 'same-origin' })).blob(), (i, n) => say(`Packing ${i} of ${n}…`));
@@ -65,7 +64,7 @@ export function sheetView({ event, frames, tabs }) {
 
   const frameOf = id => frames.find(f => f.id === id);
   const say = text => { status.textContent = text; };
-  const count = () => circles.size === MAX ? 'Your three. Saved.' : circles.size ? `${circles.size} of ${MAX} circled · saved` : `${frames.length} frames. Circle your best three.`;
+  const count = () => circles.size === MAX ? 'Your three. Saved.' : circles.size ? `${circles.size} of ${MAX} circled, saved.` : `${frames.length} frames. Draw round your best three.`;
 
   // saving: quietly, a moment after the last change
   let saving = null;
@@ -113,11 +112,23 @@ export function sheetView({ event, frames, tabs }) {
     say(`Frame ${frameOf(id).frame} uncircled.`);
   }
 
+  // one frame, big: you can circle it there too, which is easier than drawing for some
+  function look(id) {
+    const items = frames.map(f => ({ id: f.id, src: api.photoUrl(f.id), small: api.photoUrl(f.id, true), caption: `Frame ${f.frame}, ${clock(f.takenAt)}`, at: f.takenAt, live: f.live ? api.liveUrl(f.id) : null, picked: circles.has(f.id) }));
+    viewer({ items, index: frames.findIndex(f => f.id === id), event, from: n => sheet.querySelector(`img[data-id="${items[n].id}"]`), picks: (it, on) => {
+      if (!on) { uncircle(it.id); return true; }
+      if (circles.size >= MAX) { refuse(); return false; }
+      circle(it.id, loopRound(boxes().find(b => b.id === it.id)));
+      return true;
+    } });
+  }
+
   // the print lifts off the sheet and settles on the shelf
   function addPrint(id, fly) {
     const f = frameOf(id);
-    const pic = filmed(h('img', { alt: '' }), api.photoUrl(id), event.filmLook, 520);
-    const print = h('button', { class: 'print-mini', type: 'button', 'data-id': id, 'aria-label': `Frame ${f.frame}, one of your three`, onclick: () => viewer({ src: api.photoUrl(id), caption: `Frame ${f.frame} · ${clock(f.takenAt)}`, event, at: f.takenAt, live: f.live ? api.liveUrl(id) : null }) },
+    const pic = h('img', { alt: '' });
+    showFilm(pic, api.photoUrl(id, true), event.filmLook, { lazy: false });
+    const print = h('button', { class: 'print-mini', type: 'button', 'data-id': id, 'aria-label': `Frame ${f.frame}, one of your three`, onclick: () => look(id) },
       pic, h('span', {}, String(f.frame)));
     prints.append(print);
     settle();
@@ -150,6 +161,17 @@ export function sheetView({ event, frames, tabs }) {
     loupe.classList.add('on');
   }
 
+  // On a phone the sheet is taller than the screen, so up and down scrolls the page as usual. A stroke that sets off
+  // sideways (how most people start a circle, at the top) draws, and so does anything while the loupe is up.
+  let first = null;
+  sheet.addEventListener('touchstart', e => { const t = e.touches[0]; first = { x: t.clientX, y: t.clientY, mine: null }; }, { passive: true });
+  sheet.addEventListener('touchmove', e => {
+    if (!first) return;
+    const t = e.touches[0];
+    if (first.mine === null) first.mine = holding || Math.abs(t.clientX - first.x) > Math.abs(t.clientY - first.y) * .8;
+    if (first.mine && e.cancelable) e.preventDefault();
+  }, { passive: false });
+
   let pts = null, live = null, holding = false, holdTimer = null;
   sheet.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
@@ -181,15 +203,9 @@ export function sheetView({ event, frames, tabs }) {
 
     if (size < 12 && e.timeStamp - p[0].t < HOLD) {   // a tap
       stroke?.remove();
-      for (const [id, c] of circles) if (inside(p[0], c.pts)) return uncircle(id);
       const hit = hitAt(p[0]);
       if (!hit) return;
-      if (tapMode) {
-        if (circles.size >= MAX) return refuse();
-        return circle(hit.id, loopRound(hit));
-      }
-      const f = frameOf(hit.id);
-      return viewer({ src: api.photoUrl(f.id), caption: `Frame ${f.frame} · ${clock(f.takenAt)}`, event, at: f.takenAt, live: f.live ? api.liveUrl(f.id) : null });
+      return look(hit.id);
     }
     const gap = Math.hypot(p[0].x - p[p.length - 1].x, p[0].y - p[p.length - 1].y);
     if (size < 28 || gap > size * 0.45) { fade(stroke); return say('Only circles count. Go all the way round a frame.'); }
@@ -201,7 +217,7 @@ export function sheetView({ event, frames, tabs }) {
     if (circles.size >= MAX) { fade(stroke); return refuse(); }
     circle(id, { path: stroke, pts: p });
   });
-  const refuse = () => { status.classList.remove('no'); void status.offsetWidth; status.classList.add('no'); buzz([10, 60, 10]); say('Three is the limit. Tap inside a circle to free one up.'); };
+  const refuse = () => { status.classList.remove('no'); void status.offsetWidth; status.classList.add('no'); buzz([10, 60, 10]); say('Three is the limit. Tap a circled frame to take its circle back.'); };
 
   // "my three", as a picture sized for WhatsApp Status
   async function shareThree() {
@@ -213,7 +229,7 @@ export function sheetView({ event, frames, tabs }) {
       g.fillStyle = '#1F2A20'; g.textAlign = 'center';
       g.font = '96px Gloock, Georgia, serif'; g.fillText(event.nameA, W / 2, 230);
       g.fillStyle = '#5E7558'; g.font = 'italic 100px Newsreader, Georgia, serif'; g.fillText(`& ${event.nameB}`, W / 2, 340);
-      const imgs = await Promise.all([...circles.keys()].map(id => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = api.photoUrl(id); })));
+      const imgs = await Promise.all([...circles.keys()].map(id => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; filmUrl(api.photoUrl(id), event.filmLook, 1400).then(u => { im.src = u; }, no); })));
       const spots = [[110, 470, 520, -3], [470, 760, 500, 2.5], [150, 1150, 480, -1.5]];
       imgs.forEach((im, i) => {
         const [x, y, w, a] = spots[i], hgt = w * 4 / 3;
@@ -237,26 +253,27 @@ export function sheetView({ event, frames, tabs }) {
 
   // the morning reveal: the first time you open your developed roll, frames come up one after another,
   // like prints in a developing tray, with the ones you circled last
-  const seenKey = `developed:${slug}`;
-  let seen = false;
-  try { seen = localStorage.getItem(seenKey) === '1'; localStorage.setItem(seenKey, '1'); } catch { /* private mode: reveal every time */ }
+  const seen = seenRoll();
+  try { localStorage.setItem(SEEN, '1'); } catch { /* private mode: reveal every time */ }
   const saved = frames.filter(f => f.circled).map(f => f.id);
   if (!seen && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const imgs = [...sheet.querySelectorAll('img[data-id]')];
     const order = [...imgs.filter(i => !saved.includes(i.dataset.id)), ...imgs.filter(i => saved.includes(i.dataset.id))];
     imgs.forEach(i => i.classList.add('undeveloped'));
-    order.forEach((img, k) => setTimeout(() => img.classList.remove('undeveloped'), 600 + k * 170));
+    // each frame waits for its own picture, then takes its turn in the tray
+    order.forEach((img, k) => Promise.all([shown.get(img.dataset.id), new Promise(r => setTimeout(r, 700 + k * 150))]).then(() => img.classList.remove('undeveloped')));
   }
 
   // place saved circles once the images have their size
   const ready = () => { saved.forEach(id => { const b = boxes().find(x => x.id === id); if (b) circle(id, loopRound(b), { quiet: true }); }); say(count()); };
   requestAnimationFrame(() => requestAnimationFrame(ready));   // frames have a fixed shape, so circles can be placed before the pictures arrive
+  let width = innerWidth;   // iPhone's toolbars change the height all the time; only a new width moves the frames
   addEventListener('resize', function redraw() {
     if (!view.isConnected) return removeEventListener('resize', redraw);
+    if (innerWidth === width) return;
+    width = innerWidth;
     const ids = [...circles.keys()];
     circles.forEach(c => c.path.remove()); circles.clear(); prints.replaceChildren();
     ids.forEach(id => { const b = boxes().find(x => x.id === id); if (b) circle(id, loopRound(b), { quiet: true }); });
   });
 }
-
-const filmed = (img, src, on, edge) => { showFilm(img, src, on, edge); return img; };

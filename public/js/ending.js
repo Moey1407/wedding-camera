@@ -1,19 +1,20 @@
-// Frame 27: the roll winds into its canister (real 3D), then you can write a line on the back of your roll.
+// Frame 27: the roll is lowered into its tin (real 3D), then you can write a line on the back of it.
 import { h, mount } from './dom.js';
 import { api } from './api.js';
+import { tin } from './tin.js';
+import { filmUrl } from './film.js';
 import * as queue from './queue.js';
 
 export async function rollEnd({ event, onDone }) {
   const stage = h('div', { class: 'canister', 'aria-hidden': 'true' });
-  const title = h('h1', { class: 'display end-title' }, 'That’s your roll');
-  const note = h('textarea', { class: 'note-field', maxlength: 280, rows: 3, placeholder: `A line for ${event.nameA} and ${event.nameB}…`, 'aria-label': `Write on the back of your roll, for ${event.nameA} and ${event.nameB}` });
+  const note = h('textarea', { class: 'note-field', id: 'note', maxlength: 280, rows: 2, placeholder: `A line for ${event.nameA} and ${event.nameB}` });
   const status = h('p', { class: 'small', role: 'status' });
   const seal = h('button', { class: 'btn', type: 'button' }, 'Seal the roll');
-  const skip = h('button', { class: 'btn ghost', type: 'button', onclick: onDone }, 'Leave it blank');
-  const back = h('div', { class: 'roll-back' },
-    h('label', { class: 'kicker', for: 'note' }, 'On the back of your roll'), note, status, h('div', { class: 'stack' }, seal, skip));
-  note.id = 'note';
-  const view = h('section', { class: 'view ending' }, stage, title, back);
+  const skip = h('button', { class: 'quiet', type: 'button', onclick: () => onDone() }, 'Leave it blank');
+  const view = h('section', { class: 'view ending' }, stage,
+    h('div', { class: 'roll-back' },
+      h('h1', { class: 'display' }, 'That’s your roll'),
+      h('label', { for: 'note' }, 'Write something on the back of it.'), note, status, seal, skip));
   mount(view, { tone: 'dark' });
 
   seal.addEventListener('click', async () => {
@@ -22,22 +23,22 @@ export async function rollEnd({ event, onDone }) {
     catch { status.textContent = 'No signal. Try again in a moment, or leave it blank.'; seal.disabled = false; }
   });
 
-  // the last frames of this roll ride on the leader as it winds in
-  const shots = (await queue.pendingShots()).map(s => URL.createObjectURL(s.blob));
-  let frames = shots;
-  if (frames.length < 5) { try { const r = await api.reel(); frames = [...r.frames.map(f => api.photoUrl(f.id)), ...shots]; } catch { /* offline: blank leader */ } }
-  try {
-    const css = getComputedStyle(document.documentElement);
-    const { playCanister } = await import('./canister.js');
-    await Promise.all([document.fonts.load('10px Gloock'), document.fonts.load('italic 10px Newsreader')]);
-    const done = await playCanister(stage, { nameA: event.nameA, nameB: event.nameB, monogram: event.monogram, frames, deep: css.getPropertyValue('--night').trim(), wax: css.getPropertyValue('--sage-deep').trim() });
-    done.idle();
-    view.classList.add('settled');
-    const leave = () => { done.stop(); removeEventListener('popstate', leave); };
-    addEventListener('popstate', leave);
-    seal.addEventListener('click', leave); skip.addEventListener('click', leave);
-  } catch (err) {
-    api.diag({ what: 'canister', error: err?.name || 'unknown', message: String(err?.message || '').slice(0, 120) });
-    view.classList.add('settled');   // no WebGL on this phone: just the note
-  }
+  // the last frames of this roll hang from the film as it winds in
+  let frames = (await queue.pendingShots()).map(s => URL.createObjectURL(s.blob));
+  if (frames.length < 4) { try { const r = await api.reel(); frames = [...r.frames.map(f => api.photoUrl(f.id, true)), ...frames]; } catch { /* offline: blank film */ } }
+  (await tin(stage, { event, frames, mode: 'close' }))?.idle();
+  view.classList.add('settled');
+}
+
+/** The morning, once: the tin opens and the roll rises out of it, then the page moves on to the roll. Tap to skip. */
+export async function openTin({ event, frames }) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const stage = h('div', { class: 'canister', 'aria-hidden': 'true' });
+  const view = h('section', { class: 'view opening' }, stage, h('h1', { class: 'display' }, 'Good morning'));
+  mount(view, { tone: 'dark' });
+  frames.forEach(f => filmUrl(api.photoUrl(f.id, true), event.filmLook));   // the roll gets ready while the tin opens
+  const skipped = new Promise(r => view.addEventListener('click', r, { once: true }));
+  await Promise.race([skipped, tin(stage, { event, frames: frames.slice(-4).map(f => api.photoUrl(f.id, true)), mode: 'open' }), new Promise(r => setTimeout(r, 9000))]);
+  view.classList.add('leave');
+  await new Promise(r => setTimeout(r, 420));
 }

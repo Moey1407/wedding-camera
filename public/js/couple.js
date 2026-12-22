@@ -1,6 +1,7 @@
-// The couple's page: switches, the table card link, and every photo with a delete button.
+// The couple's page, in five parts: tonight, photos, keepsakes, look and settings, plus the table card.
 // The secret key lives in the link's #fragment, which browsers never send to the server or in referrers.
 import { h, mount, clock, day, plural } from './dom.js';
+import { showFilm, filmUrl } from './film.js';
 import { api, slug } from './api.js';
 import { qrSvg, qrPng, DOTS, SHAPES, FILLS, INKS } from './qr.js';
 import { applyLook, PALETTES, TYPES, STAMPS } from './look.js';
@@ -25,7 +26,10 @@ async function load() {
   }
   const { event, stats } = data;
   applyLook(event.look);
-  const status = h('p', { class: 'small', role: 'status' });
+  // one place for "Saved" and errors: a line that appears at the bottom of the screen, then goes
+  const status = h('p', { class: 'toast', role: 'status' });
+  let quiet;
+  new MutationObserver(() => { status.classList.toggle('on', !!status.textContent); clearTimeout(quiet); quiet = setTimeout(() => status.classList.remove('on'), 5000); }).observe(status, { childList: true, characterData: true, subtree: true });
   const rows = SWITCHES.map(s => {
     const seg = h('div', { class: 'seg', role: 'group', 'aria-label': s.title }, s.opts.map(([value, label]) =>
       h('button', { type: 'button', 'aria-pressed': String(event[s.k] === value), onclick: async () => {
@@ -33,7 +37,7 @@ async function load() {
           await admin.save({ [s.k]: value });
           event[s.k] = value;
           seg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(s.opts[i][0] === value)));
-          status.textContent = `Saved: ${s.title.toLowerCase()} — ${label.toLowerCase()}.`;
+          status.textContent = `Saved. ${s.title}: ${label.toLowerCase()}.`;
         } catch (err) { status.textContent = `Couldn’t save: ${err.message}`; }
       } }, label)));
     return h('div', { class: 'row' }, h('div', {}, h('b', {}, s.title), h('i', {}, s.help)), seg);
@@ -43,7 +47,8 @@ async function load() {
 
   // tonight, live: refreshes itself every 20 seconds
   const live = h('div', { class: 'live' });
-  const paintLive = d => live.replaceChildren(dashboard(d, event));
+  let painted = '';
+  const paintLive = d => { const now = JSON.stringify([d.stats, d.recent]); if (now !== painted) { painted = now; live.replaceChildren(dashboard(d, event)); } };
   paintLive(data);
   setInterval(async () => { if (document.hidden) return; try { paintLive(await admin.get()); } catch { /* keep the last numbers */ } }, 20000);
 
@@ -67,30 +72,36 @@ async function load() {
   });
   const reveal = h('div', { class: 'reveal' }, h('div', {}, h('b', {}, 'The morning reveal'), whenLine), h('div', { class: 'reveal-do' }, when, now));
 
-  const nav = h('nav', { class: 'portal-nav', 'aria-label': 'Sections' }, [['tonight', 'Tonight'], ['hour', 'Private hour'], ['paper', 'Newspaper'], ['exports', 'Exports'], ['look', 'Look'], ['shots', 'Shot list'], ['cards', 'Table cards'], ['book', 'Guest book'], ['settings', 'Settings'], ['photos', 'Every photo']]
-    .map(([id, label]) => h('a', { href: `#${key}`, onclick: e => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); } }, label)));
-
+  // the parts of the page; each opens on its own, so nothing is ten screens down
+  const block = (title, hint, ...kids) => h('section', { class: 'block' }, h('h2', {}, title), hint ? h('p', { class: 'hint' }, hint) : null, ...kids);
+  const parts = {
+    Tonight: [h('div', {}, live, reveal), block('Guest book', data.notes.length ? null : 'When guests finish their roll they can write a line on the back of it. Those lines appear here.', guestBook(data.notes))],
+    Photos: [block('Your private hour', 'Go through every photo before guests see the album. Right keeps it, left hides it. A hidden photo stays with whoever took it, and you can bring it back.', privateHour(event, status)),
+      block('Every photo', null, photos)],
+    Keepsakes: [block('To keep', 'Made from the photos you kept. Hidden ones are left out.', exportsPanel(event, status))],
+    'Table cards': [block('Table cards', 'Guests scan this to get their camera. Print it at least 6 cm wide, 8 cm for the heart.', tableCard(event, guestLink, status))],
+    Look: [block('The look', 'Changes every screen, card and print.', lookBuilder(event, status)), block('Shot list', 'Guests see one of these above their shutter, a different one each frame.', shotList(event, status))],
+    Settings: [h('div', {}, rows)]
+  };
+  const panels = {}, tabs = {};
+  const open = name => {
+    for (const k of Object.keys(parts)) { panels[k].hidden = k !== name; tabs[k].setAttribute('aria-selected', String(k === name)); }
+    tabs[name].scrollIntoView({ inline: 'center', block: 'nearest' });
+    if (scrollY > nav.offsetTop) scrollTo(0, nav.offsetTop);
+  };
+  for (const [k, kids] of Object.entries(parts)) {
+    panels[k] = h('div', { class: 'panel', role: 'tabpanel', 'aria-label': k, hidden: k !== 'Tonight' }, kids);
+    tabs[k] = h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === 'Tonight'), onclick: () => open(k) }, k);
+  }
+  const nav = h('nav', { class: 'portal-nav', role: 'tablist', 'aria-label': 'Sections' }, Object.values(tabs));
   mount(h('div', { class: 'view couple' },
-    h('section', {},
-      h('h1', { class: 'display' }, h('span', { class: 'line' }, event.nameA), h('span', { class: 'and' }, h('span', { class: 'amp' }, '&'), ` ${event.nameB}`)),
-      nav,
-      h('h2', { id: 'tonight' }, 'Tonight'), live, reveal,
-      h('h2', { id: 'hour' }, 'Your private hour'), privateHour(event, status),
-      h('h2', { id: 'paper' }, 'The newspaper'), h('div', { class: 'hour' },
-        h('p', { class: 'small' }, 'The morning paper: the most-circled frames on the front page with their photographers, live photos that move, and a letters page from the notes on the backs of the rolls. Print it or save it as a PDF from there.'),
-        h('a', { class: 'btn', href: `/e/${slug}/paper#${encodeURIComponent(key)}`, target: '_blank', rel: 'noopener' }, 'Open the newspaper')),
-      h('h2', { id: 'exports' }, 'Exports'), exportsPanel(event, status),
-      h('h2', { id: 'look' }, 'Look'), lookBuilder(event, status),
-      h('h2', { id: 'shots' }, 'Shot list'), shotList(event, status),
-      h('h2', { id: 'book' }, 'Guest book'), guestBook(data.notes),
-      h('h2', { id: 'settings' }, 'Settings'), rows, status,
-      h('h2', { id: 'photos' }, 'Every photo'), h('p', { class: 'small' }, 'You see everything, before anyone else. Hide what shouldn’t be in the album, or delete it for good.'), photos),
-    h('div', { id: 'cards' }, tableCard(event, guestLink, status))));
+    h('header', {}, h('h1', { class: 'display' }, h('span', { class: 'line' }, event.nameA), h('span', { class: 'and' }, h('span', { class: 'amp' }, '&'), ` ${event.nameB}`))),
+    nav, Object.values(panels), status));
 
   const { photos: list } = await admin.album();
   photos.replaceChildren(...list.map(p => {
-    const img = h('img', { alt: `Photo by ${p.by || 'a guest'}`, loading: 'lazy' });
-    admin.photo(p.id).then(url => { img.src = url; });
+    const img = h('img', { alt: `Photo by ${p.by || 'a guest'}` });
+    showFilm(img, () => smallOf(p.id), event.filmLook);
     const fig = h('figure', { class: p.hidden ? 'is-hidden' : '' });
     const hide = h('button', { type: 'button', onclick: async () => {
       try { p.hidden = !p.hidden; await admin.hide(p.id, !!p.hidden); fig.classList.toggle('is-hidden', !!p.hidden); hide.textContent = p.hidden ? 'Show' : 'Hide'; }
@@ -100,22 +111,28 @@ async function load() {
       if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Sure?'; return; }
       try { await admin.remove(p.id); fig.remove(); } catch (err) { del.textContent = 'Failed'; status.textContent = err.message; }
     } }, 'Delete');
-    fig.append(img, h('figcaption', {}, h('span', {}, `${p.by || 'Guest'} · ${clock(p.takenAt)}${p.circles ? ` · ◯ ${p.circles}` : ''}`), h('span', { class: 'acts' }, hide, del)));
+    fig.append(img, h('figcaption', {}, h('span', {}, `${p.by || 'A guest'}, ${clock(p.takenAt)}${p.circles ? `. Circled ${p.circles === 1 ? 'once' : `${p.circles} times`}` : ''}`), h('span', { class: 'acts' }, hide, del)));
     return fig;
   }));
 }
 
-// The live numbers and the newest frames coming in.
+// small copies, fetched once with the couple's key and kept while the page is open
+const smalls = new Map();
+const smallOf = id => { if (!smalls.has(id)) smalls.set(id, admin.photo(id, true)); return smalls.get(id); };
+
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const word = n => WORDS[n] || String(n);
+// How the night is going, as a sentence, and the newest frames coming in.
 function dashboard({ stats, recent = [] }, event) {
   const left = stats.guests * event.frames - stats.photos;
-  return h('div', { class: 'dash' },
-    h('dl', { class: 'tonight' }, [
-      [stats.guests, 'guests joined'], [stats.photos, 'frames shot'], [stats.finished, 'rolls finished'], [left, 'frames left in the room']
-    ].map(([n, label]) => h('div', {}, h('dt', {}, label), h('dd', {}, String(n))))),
-    recent.length ? h('div', { class: 'recent' }, h('p', { class: 'small' }, 'Just in'), h('div', { class: 'recent-row' }, recent.map(r => {
+  const line = !stats.guests ? 'No cameras out yet. Put the cards on the tables.'
+    : !stats.photos ? `${word(stats.guests)} ${stats.guests === 1 ? 'guest has' : 'guests have'} a camera. No photos yet.`
+    : `${word(stats.guests)} ${stats.guests === 1 ? 'guest has' : 'guests have'} taken ${plural(stats.photos, 'photo')}. ${stats.finished ? `${word(stats.finished)} ${stats.finished === 1 ? 'roll is' : 'rolls are'} finished, and ` : ''}${plural(left, 'frame')} ${left === 1 ? 'is' : 'are'} still in the room.`;
+  return h('div', { class: 'dash' }, h('p', { class: 'now' }, line),
+    recent.length ? h('div', { class: 'recent' }, h('div', { class: 'recent-row' }, recent.map(r => {
       const img = h('img', { alt: `By ${r.by || 'a guest'}` });
-      admin.photo(r.id).then(u => { img.src = u; });
-      return h('figure', {}, img, h('figcaption', {}, `${r.by || 'Guest'} · ${clock(r.takenAt)}`));
+      showFilm(img, () => smallOf(r.id), event.filmLook, { lazy: false });
+      return h('figure', {}, img, h('figcaption', {}, `${r.by || 'A guest'}, ${clock(r.takenAt)}`));
     }))) : null);
 }
 
@@ -149,9 +166,11 @@ function privateHour(event, status) {
       if (!card.contains(pic)) card.replaceChildren(pic);
       hideBtn.hidden = keepBtn.hidden = false;
       const p = photos[i];
-      pic.removeAttribute('src');
-      admin.photo(p.id).then(u => { if (photos[i] === p) pic.src = u; });
-      meta.textContent = `${p.by || 'A guest'} · ${clock(p.takenAt)}${p.hidden ? ' · hidden' : ''}`;
+      const url = smallOf(p.id);
+      if (photos[i + 1]) smallOf(photos[i + 1].id);
+      showFilm(pic, () => url, event.filmLook, { lazy: false, edge: 1200 });
+      admin.photo(p.id).then(u => { if (photos[i] === p) return filmUrl(u, event.filmLook, 1600).then(f => { if (photos[i] === p) pic.src = f; }); }).catch(() => {});
+      meta.textContent = `${p.by || 'A guest'}, ${clock(p.takenAt)}${p.hidden ? ', hidden' : ''}`;
       count.textContent = `${i + 1} of ${photos.length}`;
       card.style.transform = '';
     }
@@ -171,7 +190,7 @@ function privateHour(event, status) {
     addEventListener('keydown', keys);
     show();
   });
-  return h('div', { class: 'hour' }, h('p', { class: 'small' }, 'Before guests see the album, go through every photo on your own: right to keep, left to hide. Hidden photos stay with the guest who took them, and you can bring any back.'), start);
+  return start;
 }
 
 // The look: colours, type and date stamp, for every screen, card and print.
@@ -198,12 +217,12 @@ function shotList(event, status) {
   const save = h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
     try { await admin.save({ shotList: box.value.split('\n') }); status.textContent = 'Saved the shot list.'; } catch (err) { status.textContent = `Couldn’t save: ${err.message}`; }
   } }, 'Save shot list');
-  return h('div', { class: 'shots' }, h('p', { class: 'small' }, 'Guests see one of these under their camera, a different one each frame.'), box, save);
+  return h('div', { class: 'shots' }, box, save);
 }
 
 // The guest book: the lines guests wrote on the back of their rolls.
 function guestBook(notes = []) {
-  if (!notes.length) return h('p', { class: 'small' }, 'When guests finish their roll they can write a line on the back of it. Those lines appear here.');
+  if (!notes.length) return null;
   return h('div', { class: 'book' }, notes.map(n => h('blockquote', {}, h('p', {}, n.note), h('cite', {}, `${n.name || 'A guest'}`))));
 }
 
@@ -243,13 +262,13 @@ function tableCard(event, link, status) {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
   const middle = choice('Middle', 'initials', [[event.monogram, event.monogram], ['', 'Nothing']]);
-  const filler = choice('Around the code', 'fill', FILLS);
+  const filler = choice('Fill', 'fill', FILLS);
   const sync = () => { middle.hidden = style.dots === 'names'; filler.hidden = style.shape === 'square' || style.dots === 'names'; };
   sync();
   Promise.all([document.fonts.load('10px Gloock'), document.fonts.load('italic 10px Newsreader')]).then(draw, draw);
-  return h('aside', { class: 'designer' },
+  return h('div', { class: 'designer' },
     card,
-    h('div', { class: 'picks' },
+    h('div', { class: 'designer-side stack' }, h('div', { class: 'picks' },
       choice('Dots', 'dots', DOTS),
       choice('Shape', 'shape', SHAPES),
       filler,
@@ -270,28 +289,27 @@ function tableCard(event, link, status) {
         b.disabled = false;
       } }, 'Check it scans'),
       h('button', { class: 'btn ghost', type: 'button', onclick: async () => save(await qrPng(link, style), 'png') }, 'Download PNG'),
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => save(new Blob([new XMLSerializer().serializeToString(qrSvg(link, style))], { type: 'image/svg+xml' }), 'svg') }, 'Download SVG')),
-    h('p', { class: 'small' }, 'Every style is tested to scan. Print the card at least 6 cm wide, 8 cm for the heart.'));
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => save(new Blob([new XMLSerializer().serializeToString(qrSvg(link, style))], { type: 'image/svg+xml' }), 'svg') }, 'Download SVG'))));
 }
 
 // Exports: made here in the browser from the photos you keep (hidden ones are left out).
 function exportsPanel(event, status) {
   const bar = h('progress', { class: 'export-bar', max: 1, value: 0, hidden: true });
-  const job = (label, make) => h('button', { class: 'btn ghost', type: 'button', onclick: async e => {
-    const b = e.currentTarget; b.disabled = true; bar.hidden = false; bar.value = 0; status.textContent = `${label}: getting the photos…`;
+  const item = (title, text, action) => h('div', { class: 'keep' }, h('div', {}, h('b', {}, title), h('i', {}, text)), action);
+  const job = (title, text, make) => item(title, text, h('button', { class: 'btn ghost', type: 'button', 'aria-label': `Download ${title.toLowerCase()}`, onclick: async e => {
+    const b = e.currentTarget; b.disabled = true; bar.hidden = false; bar.value = 0; status.textContent = `${title}: getting the photos.`;
     try {
       const { photos } = await admin.album();
       const kept = photos.filter(p => !p.hidden);
       if (!kept.length) throw new Error('no photos yet');
-      await make(kept, (i, n) => { bar.value = n ? i / n : i; status.textContent = `${label}: ${n ? `${i} of ${n}` : `${Math.round(i * 100)}%`}`; });
-      status.textContent = `${label}: downloaded.`;
-    } catch (err) { status.textContent = `${label}: ${err.message}`; }
-    b.disabled = false; bar.hidden = true;
-  } }, label);
-  const base = `${slug}`;
-  return h('div', { class: 'exports' },
-    job('Every original (zip)', async (kept, p) => download(await originalsZip(kept, admin.blob, p), `${base}-originals.zip`)),
-    job('Bordered prints (zip)', async (kept, p) => download(await printsZip(kept, admin.blob, event, p), `${base}-prints.zip`)),
-    job('Short film (about 30 s)', async (kept, p) => { const f = await shortFilm(kept, admin.blob, admin.live, event, v => p(v, 0)); download(f, `${base}-film.${f.type.includes('mp4') ? 'mp4' : 'webm'}`); }),
-    bar, h('p', { class: 'small' }, 'The film records in real time, so keep this tab open while it plays.'));
+      await make(kept, (i, n) => { bar.value = n ? i / n : i; b.textContent = n ? `${i} of ${n}` : `${Math.round(i * 100)}%`; });
+      status.textContent = `${title}: downloaded.`;
+    } catch (err) { status.textContent = `${title}: ${err.message}`; }
+    b.disabled = false; b.textContent = 'Download'; bar.hidden = true;
+  } }, 'Download'));
+  return h('div', { class: 'exports' }, bar,
+    item('The newspaper', 'The most-circled photos, guests’ own words as headlines, and a letters page. Read it here or print it.', h('a', { class: 'btn', href: `/e/${slug}/paper#${encodeURIComponent(key)}`, target: '_blank', rel: 'noopener' }, 'Open')),
+    job('Short film', 'About 30 seconds. It records as it plays, so keep this page open.', async (kept, p) => { const f = await shortFilm(kept, admin.blob, admin.live, event, v => p(v, 0)); download(f, `${slug}-film.${f.type.includes('mp4') ? 'mp4' : 'webm'}`); }),
+    job('Prints', 'Every photo with the film look, a white border and who took it.', async (kept, p) => download(await printsZip(kept, admin.blob, event, p), `${slug}-prints.zip`)),
+    job('Originals', 'Every photo exactly as it was taken.', async (kept, p) => download(await originalsZip(kept, admin.blob, p), `${slug}-originals.zip`)));
 }

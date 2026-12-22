@@ -1,0 +1,40 @@
+// Screenshots of every screen at a real iPhone size (Safari toolbars showing), with sample photos. Usage: node tests/tour.cjs [outdir]
+const { chromium } = require('/home/claude/.npm-global/lib/node_modules/@playwright/mcp/node_modules/playwright');
+const BASE = 'http://127.0.0.1:8788', E = '/e/naadira-muhammed', KEY = process.env.KEY, OUT = (process.argv[2] || __dirname + '/shots/tour') + '/';
+(async () => {
+  require('fs').mkdirSync(OUT, { recursive: true });
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=/tmp/cam.y4m', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const c = await b.newContext({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 2, hasTouch: true, permissions: ['camera'] });
+  const p = await c.newPage(); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text() + ' ' + m.location().url));
+  const shot = (n, full) => p.screenshot({ path: `${OUT}${n}.png`, fullPage: !!full });
+  const admin = body => p.request.put(`${BASE}/api/e/naadira-muhammed/admin/settings`, { headers: { 'x-admin-key': KEY }, data: body });
+  const step = async (n, f) => { try { await f(); } catch (e) { console.log('STEP', n, e.message.split('\n')[0]); await shot('fail-' + n); } };
+  await admin({ developMode: 'later', developAt: '2027-03-14T07:00:00Z', ownRoll: 'after' });
+  await p.goto(BASE + E); await p.waitForSelector('#name'); await p.waitForTimeout(2500); await shot('01-welcome');
+  await p.fill('#name', 'Mo'); await p.click('button[type=submit]'); await p.waitForTimeout(250); await shot('02-leave');
+  await p.waitForSelector('.gate.open'); await p.waitForTimeout(900); await shot('03-camera');
+  await p.evaluate(() => document.querySelector('.testpanel')?.remove());
+  await step('shoot', async () => { const s = await (await p.$('.shutter')).boundingBox();
+    await p.mouse.move(s.x + 30, s.y + 30); await p.mouse.down(); await p.waitForTimeout(60); await p.mouse.up();
+    await p.waitForTimeout(150); await shot('04-winding'); await p.waitForTimeout(1200); await shot('05-after-one'); });
+  await p.evaluate(async () => { for (let i = 1; i < 26; i++) { const r = await fetch(`/samples/${String((i * 7) % 39 + 1).padStart(2, '0')}.jpg`); await fetch('/api/e/naadira-muhammed/photos', { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-client-id': `tour-${Date.now()}-${i}` }, body: await r.blob() }); } });
+  await p.goto(BASE + E); await p.waitForSelector('.shutter'); await p.waitForTimeout(1200); await p.evaluate(() => document.querySelector('.testpanel')?.remove());
+  await step('reel', async () => { await p.click('.last'); await p.waitForTimeout(1200); await shot('06-reel'); await p.keyboard.press('Escape'); await p.waitForTimeout(500); });
+  await p.goto(BASE + E); await p.waitForSelector('.gate.open'); await p.waitForTimeout(700); await p.evaluate(() => document.querySelector('.testpanel')?.remove());
+  await step('last', async () => { const s = await (await p.$('.shutter')).boundingBox(); await p.mouse.move(s.x + 30, s.y + 30); await p.mouse.down(); await p.mouse.up();
+    for (const [t, n] of [[2600, 'a'], [2500, 'b'], [2500, 'c'], [3000, 'd']]) { await p.waitForTimeout(t); await shot('07-ending-' + n); } });
+  await step('seal', async () => { await p.click('text=Leave it blank'); await p.waitForTimeout(1500); await shot('08-sealed'); });
+  await admin({ developMode: 'instant', ownRoll: 'during' });
+  await p.goto(BASE + E); await p.waitForSelector('.opening canvas'); for (const n of ['a','b','c']) { await shot('08b-morning-' + n); await p.waitForTimeout(600); } await p.waitForSelector('.lightbox', { timeout: 60000 }); await p.evaluate(() => document.querySelector('.testpanel')?.remove()); await p.waitForTimeout(700); await shot('09-developing'); await p.waitForTimeout(5000); await shot('10-roll'); 
+  await step('circle', async () => { for (const n of [0, 3, 7]) { const f = await p.locator('.lightbox img').nth(n).boundingBox(); const cx = f.x + f.width / 2, cy = f.y + f.height / 2, r = f.width * .36; await p.mouse.move(cx + r, cy); await p.mouse.down(); for (let a = 0; a <= 22; a++) await p.mouse.move(cx + r * Math.cos(a / 3.4), cy + r * 1.1 * Math.sin(a / 3.4)); await p.mouse.up(); await p.waitForTimeout(n === 7 ? 300 : 1100); if (n === 7) await shot('11-lifting'); }
+    await p.waitForTimeout(1500); await shot('12-circled'); await shot('12-circled-full', true); });
+  await step('viewer', async () => { await p.locator('.tabs >> text=Album').click(); await p.waitForTimeout(2500); await shot('13-album'); await shot('13-album-full', true); await p.locator('.album-grid button').nth(1).click(); await p.waitForTimeout(150); await shot('14a-opening'); await p.waitForTimeout(1500); await p.click('.v-ring'); await p.waitForTimeout(800); await shot('14-viewer'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(140); await shot('14b-swiping'); await p.waitForTimeout(500); await p.click('text=Close'); await p.waitForTimeout(500); });
+  await step('paper', async () => { await p.locator('.tabs >> text=Paper').click(); await p.waitForTimeout(3000); await shot('15-paper'); await shot('15-paper-full', true); });
+  await step('privacy', async () => { await p.goto(BASE + E + '/privacy'); await p.waitForTimeout(800); await shot('16-privacy'); });
+  await step('couple', async () => { await p.goto(BASE + E + '/couple#' + KEY); await p.waitForTimeout(3000); await shot('17-couple'); for (const t of ['Photos','Keepsakes','Table cards','Look','Settings']) { await p.click(`.portal-nav >> text=${t}`); await p.waitForTimeout(1500); await shot('18-' + t.replace(' ', '')); } });
+  const d = await b.newContext({ viewport: { width: 1280, height: 800 } }), q = await d.newPage();
+  await q.goto(BASE + E + '/couple#' + KEY); await q.waitForTimeout(3000); await q.screenshot({ path: OUT + '20-couple-desktop.png' }); await q.click('.portal-nav >> text=Table cards'); await q.waitForTimeout(800); await q.screenshot({ path: OUT + '20b-cards-desktop.png' });
+  await q.goto(BASE + E); await q.waitForTimeout(3000); await q.screenshot({ path: OUT + '21-welcome-desktop.png' });
+  console.log('errors', errs); await b.close();
+})();

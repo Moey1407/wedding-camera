@@ -23,9 +23,11 @@ export const api = {
   deleteMine: () => call('/mine', { method: 'DELETE' }),
   circle: ids => send('PUT', '/circles', { ids }),
   album: q => call(`/album?q=${encodeURIComponent(q || '')}`),
-  photoUrl: id => `${base}/photo/${encodeURIComponent(id)}`,
+  photoUrl: (id, small) => `${base}/photo/${encodeURIComponent(id)}${small ? '?s=small' : ''}`,
+  pick: (id, on) => send('PUT', `/pick/${encodeURIComponent(id)}`, { on }),
   liveUrl: id => `${base}/live/${encodeURIComponent(id)}`,
   uploadLive: (blob, clientId) => fetch(`${base}/live`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': blob.type || 'video/mp4', 'x-client-id': clientId }, body: blob }),
+  uploadSmall: (blob, clientId) => fetch(`${base}/small`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-client-id': clientId }, body: blob }),
   upload: (blob, clientId) => fetch(`${base}/photos`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-client-id': clientId }, body: blob }),
   admin: key => ({
     key,
@@ -35,7 +37,7 @@ export const api = {
     paper: () => call('/paper', { headers: { 'x-admin-key': key } }),
     remove: id => call(`/admin/photos/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'x-admin-key': key } }),
     hide: (id, hidden) => send('PATCH', `/admin/photos/${encodeURIComponent(id)}`, { hidden }, { 'x-admin-key': key }),
-    photo: async id => URL.createObjectURL(await (await fetch(`${base}/photo/${encodeURIComponent(id)}`, { headers: { 'x-admin-key': key } })).blob()),
+    photo: async (id, small) => URL.createObjectURL(await (await fetch(`${base}/photo/${encodeURIComponent(id)}${small ? '?s=small' : ''}`, { headers: { 'x-admin-key': key } })).blob()),
     blob: async id => (await fetch(`${base}/photo/${encodeURIComponent(id)}`, { headers: { 'x-admin-key': key } })).blob(),
     live: async id => (await fetch(`${base}/live/${encodeURIComponent(id)}`, { headers: { 'x-admin-key': key } })).blob()
   })

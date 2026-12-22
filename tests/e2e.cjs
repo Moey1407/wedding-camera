@@ -33,15 +33,15 @@ const BASE = 'http://127.0.0.1:8788', E = '/e/naadira-muhammed', KEY = process.e
   console.log('loupe showing:', await p.$eval('.loupe', l => l.classList.contains('on'))); await shot('5b-loupe');
   await p.mouse.up();
   // tap-to-circle mode for the second frame
-  await p.click('.tap-mode'); await p.mouse.click(im2.x + im2.width / 2, im2.y + im2.height / 2); await p.waitForTimeout(1200);
-  console.log('after tap-circle:', await p.textContent('.sheet-status'), '| prints:', await p.$$eval('.print-mini', x => x.length));
+  await p.waitForTimeout(700); await p.locator('.lightbox img[data-id]').nth(1).click(); await p.waitForSelector('.v-ring'); await p.click('.v-ring'); await p.waitForTimeout(700); await p.click('text=Close'); await p.waitForTimeout(900);
+  console.log('after circling in the viewer:', await p.textContent('.sheet-status'), '| prints:', await p.$$eval('.print-mini', x => x.length));
   const saved = await (await p.request.get(BASE + '/api/e/naadira-muhammed/roll')).json();
   console.log('saved on server:', saved.frames.filter(f => f.circled).length); await shot('5-circled');
   await p.goto(BASE + E + '/album'); await p.waitForSelector('.album-grid button'); await p.waitForTimeout(500); await shot('6-album');
   console.log('album:', await p.textContent('.view [role=status]'));
   await p.fill('input[type=search]', 'nobody'); await p.waitForTimeout(700); console.log('search:', await p.textContent('.view [role=status]'));
   await p.setViewportSize({ width: 1440, height: 900 });
-  await p.goto(BASE + E + '/couple#' + KEY); await p.waitForSelector('.photos img[src]'); await p.waitForTimeout(500); await shot('7-couple');
+  await p.goto(BASE + E + '/couple#' + KEY); await p.click('.portal-nav >> text=Photos'); await p.waitForSelector('.photos img[src]'); await p.waitForTimeout(500); await shot('7-couple');
   await p.goto(BASE + E + '/couple#wrong'); await p.waitForTimeout(800); console.log('wrong key:', await p.textContent('h1'));
   console.log('errors:', JSON.stringify(errs));
   await b.close();

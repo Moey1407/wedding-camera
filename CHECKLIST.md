@@ -11,7 +11,9 @@ Rules from Mo (21 Dec):
 ## 0. Testing (Mo: "I want to be able to test everything")
 - [x] Test panel on the test site only (yellow "Test" button, bottom left): fill my roll to 1 or 4 frames left, play the frame-27 ending, develop now, undevelop, reset my roll
 - [x] Camera errors and canister errors are reported to the server log, so a phone that falls back can be diagnosed
-- [ ] Mo to try it on his iPhone and tell me what the log shows (I can read it)
+- [x] Camera check in the Test panel: says on the phone's own screen why the camera was refused
+- [x] The test site fills itself with sample guests, photos, circles and notes, so every screen has something real in it (sample photos never ship)
+- [ ] Mo to set Camera to Ask on his iPhone and run the Camera check (log, 21 Dec: Safari refused with NotAllowedError)
 
 ## 1. The morning: the developed roll ("Your roll")
 - [x] **"Your roll" redesigned (Mo picked A + B + C):** whole roll on a white lightbox sheet; frames sized to the roll so a short roll still fills the screen; no button sitting there
@@ -20,18 +22,24 @@ Rules from Mo (21 Dec):
 - [x] Circle your best three with a grease pencil (max 3); circles save as you draw
 - [x] Staggered develop: first time you open it, frames turn from amber negative to print one after another, circled ones last (Mo's idea 3)
 - [x] Countdown before the develop time on the waiting screen (Mo's idea 2)
-- [x] Tap-to-circle option for anyone who can't draw a circle; buzz on Android when a circle closes (Mo's idea 10)
+- [x] Can't draw a circle? Tap a frame and press Circle it (replaces the tap-to-circle switch); buzz on Android when a circle closes (Mo's idea 10)
 - [x] Drawn flowers removed from the sheet
 - [x] "Your frame N made the front page" banner on the guest's roll, photo credits throughout the paper (Mo's idea 1)
 - [x] The couple's private hour: full-screen swipe through every photo, right keeps, left hides, undo; hidden photos leave the album but stay with their taker (Mo's idea 4)
-- [x] A note on the back of your roll, written when the roll ends; shows in the couple's Guest book (newspaper letters page still to do)
+- [x] A note on the back of your roll, written when the roll ends; shows in the couple's Guest book and on the newspaper's letters page
 - [x] Album sorted by circles, search by guest name
 - [x] During the night, tap the little frame by the shutter: your roll as a swipeable strip, negatives until it develops, tap to hold a frame
 - [x] Frame 27: the film roll is lowered into the open tin, its tail of negatives winds up, the lid presses on, and the tin turns to the names. Real 3D (three.js) printed metal tin from Mo's airport references: rolled rims, grooved lid, gold-foil names on the couple's colour, a wax seal with their monogram; your last frames wind in on the leader as negatives
 
+- [x] The tin waits on the sealed screen (drag it to spin it) and opens in the morning, before the frames develop
+- [x] Guests can circle each other's photos in the album. Before this every photo could only have one circle, so "most circled first" meant nothing
+- [x] Photo viewer rebuilt: grows out of the grid, swipe for the next, pull down to close, save to your phone
+- [x] Up and down scrolls the roll again (drawing used to block it on a phone)
+
 ## 2. The newspaper
 - [x] Newspaper, print edition: tabloid layout (11×17 in), front page from the most-circled frames, credits, letters page on its own page; print or save as PDF
 - [x] Newspaper web edition: live photos move on the page (through the film look); Paper tab for guests when the album is open; couple open it from their page (Mo's idea 5)
+- [x] Headlines are guests' own words from the backs of their rolls; the front four come from four different people; prints on exactly two pages
 - [ ] A real printed copy: short run from a newspaper printer as the couple's keepsake; the thing other couples would pay for (Mo's idea 6)
 
 ## 3. Exports
@@ -51,10 +59,15 @@ Rules from Mo (21 Dec):
 - [ ] Grain is generated (clumped, strongest in mid-tones), not yet a scanned grain plate: needs a real scan (Mo could photograph a blank, evenly lit frame of real film)
 - [x] Real date-stamp font (DSEG7, the 7-segment LED digits disposables burn in), glowing in the chosen stamp colour
 
+- [x] Every screen reviewed with real-looking photos at iPhone size (22 Dec)
+- [x] Small copies of every photo for the grids (about 70 KB instead of 700 KB)
+- [ ] WebKit (Safari's engine) test run: download blocked here, so only a real iPhone has the last word
+
 ## 5. Live photos
 - [x] Live photos: hold the shutter (records up to 3 s, kept if held over 1.2 s), 5 per roll enforced by the server, ~1.2 Mbit/s clips, LIVE mark on the sheet, plays in the viewer and the paper
 
 ## 6. The couple's portal
+- [x] Split into Tonight, Photos, Keepsakes, Table cards, Look and Settings instead of one long scroll; tonight's numbers read as a sentence
 - [x] Settings: develop later / instantly, film look, date stamp, who sees the album, guests see own roll during / after
 - [x] Every photo with two-tap delete
 - [x] Live dashboard (refreshes every 20 s): guests, frames shot, rolls finished, frames left, the newest frames coming in
@@ -75,6 +88,8 @@ Rules from Mo (21 Dec):
 - [ ] Swap the welcome's CSS film strip for a real scan (Mo: photograph real negatives on a laptop screen at full brightness). The camera's film frame stays for now (Mo)
 
 ## 8. Before the wedding
+- [x] Deleting a photo also deletes its live clip and small copy (the clip used to stay behind)
+- [x] Load test: 25 guests, 675 photos at once, none lost
 - [ ] Real-phone tests: iPhone Safari, Android Chrome, WhatsApp/Instagram browsers, dark room, Names QR with real scanners
 - [x] Plain-words privacy page (POPIA), linked from the welcome; guests can delete every photo they took
 - [x] Rate limits per network, set high enough for the whole wedding on one venue WiFi (400 new cameras, 8 000 uploads an hour); the 27-frame limit per guest is what really holds

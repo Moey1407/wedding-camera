@@ -3,15 +3,17 @@
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   PMREMGenerator, DoubleSide, BackSide, MeshPhysicalMaterial, LatheGeometry, ExtrudeGeometry, Shape, Vector2, ACESFilmicToneMapping, PCFSoftShadowMap, ShadowMaterial,
-  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, CylinderGeometry, BoxGeometry, PlaneGeometry,
+  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, CylinderGeometry, PlaneGeometry,
   MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, HemisphereLight, DirectionalLight, SRGBColorSpace, Color
 } from 'three';
 
 /**
- * Plays the wind-in and resolves when the canister has settled.
- * frames: object URLs or photo URLs of the roll (the last few are shown on the leader as it winds in).
+ * Draws the tin and resolves when it has settled.
+ * mode 'close' (frame 27): the roll is lowered in and the lid pressed on. 'rest': already closed, for the waiting screen.
+ * 'open' (the morning): the same film played backwards, so the lid comes off and the roll rises out.
+ * frames: photo URLs of the roll (the last few are shown on the film's tail).
  */
-export function playCanister(host, { nameA, nameB, monogram, frames = [], deep = '#2B3A2D', wax = '#5E7558' }) {
+export function playCanister(host, { nameA, nameB, monogram, frames = [], deep = '#2B3A2D', wax = '#5E7558', mode = 'close' }) {
   const w = host.clientWidth, h = host.clientHeight;
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -57,8 +59,10 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = '600 44px system-ui, sans-serif';
     for (let x = 160; x < W; x += 560) c.fillText(`${monogram} 400  ·  27 EXP`, x, 160);
-    c.font = '150px Gloock, Georgia, serif'; c.fillText(nameA, W / 2, 420);
-    c.font = 'italic 140px Newsreader, Georgia, serif'; c.fillText(`& ${nameB}`, W / 2, 610);
+    // about a third of the way round is all you see face-on, so long names get smaller rather than wrapping out of sight
+    const fit = (font, text) => { let px = 150; do { c.font = font(px); px -= 4; } while (px > 40 && c.measureText(text).width > 600); };
+    fit(px => `${px}px Gloock, Georgia, serif`, nameA); c.fillText(nameA, W / 2, 380);
+    fit(px => `italic ${px}px Newsreader, Georgia, serif`, `& ${nameB}`); c.fillText(`& ${nameB}`, W / 2, 530);
   });
   const tex = new CanvasTexture(label); tex.colorSpace = SRGBColorSpace;
   const foilTex = new CanvasTexture(foil);
@@ -96,8 +100,6 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
   lidG.add(lidMesh, new Mesh(new LatheGeometry(lidEdge, 96), metal));
   can.add(lidG);
   const base = new Mesh(new CylinderGeometry(1.06, 1.06, 0.02, 96), metal); base.position.y = -1.24; can.add(base);
-  // the felt-lined slot the film goes into
-  const slot = new Mesh(new BoxGeometry(0.06, 1.6, 0.3), dark); slot.position.set(1.0, 0, 0.12); can.add(slot);
 
   // a wax seal pressed onto the front, with their monogram
   const sealFace = document.createElement('canvas'); sealFace.width = sealFace.height = 512;
@@ -155,48 +157,71 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
   can.add(roll);
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const T = reduce ? 1 : 5200;
+  const T = reduce || mode === 'rest' ? 1 : mode === 'open' ? 3000 : 5200;
   const ease = t => 1 - Math.pow(1 - t, 3);
   const smooth = (t, a, b) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
-  const start = performance.now();
-  let raf = 0;
+  let raf = 0, turn = 0;   // turn: how far a finger has spun the tin
+
+  // where everything is at time t (0 to 1):
+  // 1. the tin stands open, the roll hovers above with its tail of negatives hanging down
+  // 2. the tail winds up into the roll, and the roll is lowered into the tin
+  // 3. the lid comes down and presses on, with a little bounce
+  // 4. the tin turns to show their names
+  function pose(t) {
+    can.position.set(0.6 - ease(Math.min(1, t * 2.2)) * 0.6, -0.15, 0);
+    ground.position.y = can.position.y - 1.25;
+    const wound = smooth(t, 0.12, 0.42);
+    tail.scale.y = Math.max(0.001, 1 - wound);
+    tail.visible = wound < 0.995;
+    const down = smooth(t, 0.3, 0.58);
+    roll.position.y = 2.5 * (1 - down);
+    roll.rotation.y = (1 - down) * 1.4;
+    const lidIn = smooth(t, 0.58, 0.76), bounce = t > 0.76 ? Math.sin(smooth(t, 0.76, 0.84) * Math.PI) * 0.05 : 0;
+    lidG.position.y = 2.2 * (1 - lidIn) + bounce;
+    lidG.position.x = 2.1 * (1 - lidIn);   // waits off to the side until the roll is in
+    lidG.rotation.z = (1 - lidIn) * 0.22;
+    can.rotation.x = 0.32 - smooth(t, 0.7, 1) * 0.2;   // tipped toward you so you can see in, then upright
+    can.rotation.y = -0.9 + smooth(t, 0.74, 1) * 0.9 + turn;
+    // the camera starts wide enough to see the roll above the tin, then settles close on the names
+    const settle = smooth(t, 0.5, 1);
+    camera.position.set(0, 2.9 - settle * 1.4, 11.8 - settle * 4.4);
+    camera.lookAt(0, 1.15 - settle * 1.3, 0);
+  }
+  const stop = () => { cancelAnimationFrame(raf); pmrem.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); };
+
+  // standing still it sways a little; drag it and it spins, slows down, and comes back round to the names
+  function idle() {
+    let speed = 0, held = null, s0 = performance.now(), last = s0;
+    const el = renderer.domElement;
+    el.style.touchAction = 'pan-y'; el.style.cursor = 'grab';
+    el.addEventListener('pointerdown', e => { held = { x: e.clientX, t: e.timeStamp }; el.setPointerCapture(e.pointerId); speed = 0; });
+    el.addEventListener('pointermove', e => { if (!held) return; const dx = e.clientX - held.x, dt = Math.max(8, e.timeStamp - held.t); turn += dx * 0.011; speed = dx * 0.011 / dt * 16; held = { x: e.clientX, t: e.timeStamp }; });
+    for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { held = null; });
+    const loop = now => {
+      if (!el.isConnected) return stop();
+      const dt = Math.min(3, (now - last) / 16); last = now;
+      if (!held) {
+        turn += speed * dt; speed *= Math.pow(0.965, dt);
+        if (Math.abs(speed) < 0.02) turn += (Math.round(turn / (Math.PI * 2)) * Math.PI * 2 - turn) * 0.035 * dt;   // the shortest way back to the names
+      }
+      pose(1);
+      if (!reduce) can.rotation.y += Math.sin((now - s0) / 1600) * 0.16;
+      renderer.render(scene, camera);
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+  }
+
   return new Promise(done => {
+    let start = null;
     function frame(now) {
+      start ??= now;   // counted from the first frame drawn, so a slow phone still sees the beginning
       const t = Math.min(1, (now - start) / T);
-      // 1. the tin stands open, the roll hovers above with its tail of negatives hanging down
-      // 2. the tail winds up into the roll, and the roll is lowered into the tin
-      // 3. the lid comes down and presses on, with a little bounce
-      // 4. the tin turns to show their names
-      const drift = ease(Math.min(1, t * 2.2));
-      can.position.set(0.6 - drift * 0.6, -0.15, 0);
-      ground.position.y = can.position.y - 1.25;
-      const wound = smooth(t, 0.12, 0.42);
-      tail.scale.y = Math.max(0.001, 1 - wound);
-      tail.visible = wound < 0.995;
-      const down = smooth(t, 0.3, 0.58);
-      roll.position.y = 2.5 * (1 - down);
-      roll.rotation.y = (1 - down) * 1.4;
-      const lidIn = smooth(t, 0.58, 0.76), bounce = t > 0.76 ? Math.sin(smooth(t, 0.76, 0.84) * Math.PI) * 0.05 : 0;
-      lidG.position.y = 2.2 * (1 - lidIn) + bounce;
-      lidG.position.x = 2.1 * (1 - lidIn);   // waits off to the side until the roll is in
-      lidG.rotation.z = (1 - lidIn) * 0.22;
-      can.rotation.x = 0.32 - smooth(t, 0.7, 1) * 0.2;   // tipped toward you so you can see in, then upright
-      can.rotation.y = -0.9 + smooth(t, 0.74, 1) * 0.95;
-      // the camera starts wide enough to see the roll above the tin, then settles close on the names
-      const settle = smooth(t, 0.5, 1);
-      camera.position.set(0, 2.9 - settle * 1.4, 10.6 - settle * 3.4);
-      camera.lookAt(0, 1.45 - settle * 1.6, 0);
+      pose(mode === 'open' ? 1 - t * 0.86 : t);
       renderer.render(scene, camera);
       if (t < 1) raf = requestAnimationFrame(frame);
-      else done({ stop: () => { cancelAnimationFrame(raf); pmrem.dispose(); renderer.dispose(); renderer.domElement.remove(); }, idle });
-    }
-    // after it settles it keeps turning slowly until the page moves on
-    function idle() {
-      const s0 = performance.now(), y0 = can.rotation.y;
-      const loop = now => { can.rotation.y = y0 + Math.sin((now - s0) / 1600) * 0.22; renderer.render(scene, camera); raf = requestAnimationFrame(loop); };   // a gentle sway, names always in view
-      if (!reduce) raf = requestAnimationFrame(loop);
+      else done({ stop, idle });
     }
     raf = requestAnimationFrame(frame);
   });
 }
-

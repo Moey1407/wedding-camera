@@ -2,7 +2,7 @@
 const { chromium } = require('/home/claude/.npm-global/lib/node_modules/@playwright/mcp/node_modules/playwright');
 const BASE = 'http://127.0.0.1:8788', E = '/e/naadira-muhammed';
 (async () => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await b.newContext({ viewport: { width: 360, height: 700 }, permissions: ['camera'] });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => { errs.push('DIALOG ' + d.message()); d.dismiss(); });
@@ -21,7 +21,7 @@ const BASE = 'http://127.0.0.1:8788', E = '/e/naadira-muhammed';
   console.log('back online, counter', await p.textContent('.drum span'));
   await p.waitForFunction(() => document.querySelector('video')?.videoWidth > 0);
   for (let i = 0; i < 25; i++) await press();
-  await p.waitForSelector('.ending.settled', { timeout: 20000 });
+  await p.waitForSelector('.ending.settled', { timeout: 40000 });
   console.log('canister drawn:', await p.$eval('.canister canvas', c => c.width > 0).catch(() => false));
   await p.screenshot({ path: '/home/claude/wedcam/tests/shots/8-canister.png' });
   await p.fill('.note-field', 'Mabrook! Best night. <b>no tags</b>');

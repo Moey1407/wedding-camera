@@ -87,6 +87,10 @@ export function cleanLook(raw) {
 }
 
 export const MAX_LIVE = 5;
+export const MAX_SMALL = 400 * 1024;   // the small copy used in grids
+export const smallKey = key => `${key}.small`;
+/** Every stored file that belongs to a photo row, so deleting a photo never leaves one behind. */
+export const filesOf = p => p.r2_key ? [p.r2_key, smallKey(p.r2_key), p.live_key].filter(Boolean) : [];
 export const MAX_CLIP = 4 * 1024 * 1024;
 /** Only real video clips: MP4/QuickTime ('ftyp' box) or WebM (EBML header). */
 export function clipType(b) {

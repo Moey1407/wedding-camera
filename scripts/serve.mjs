@@ -44,6 +44,9 @@ async function loadRewrites() {
 const HEADERS = await loadHeaders();
 const REWRITES = await loadRewrites();
 
+const TEST = process.env.TEST_MODE === '1';
+const SAMPLES = join(ROOT, 'testdata/samples');
+
 // Finds the file Pages would serve: exact file, then name.html, then name/index.html.
 async function findFile(path) {
   const clean = normalize(decodeURIComponent(path)).replace(/^(\.\.[/\\])+/, '');
@@ -59,7 +62,8 @@ async function assets(request) {
   const url = new URL(request.url);
   let path = url.pathname;
   if (path.startsWith('/_headers') || path.startsWith('/_redirects')) path = '/404';
-  let file = await findFile(path);
+  const sample = TEST && /^\/samples\/(\d\d\.jpg)$/.exec(path);   // sample photos exist on the test site only
+  let file = sample ? await stat(join(SAMPLES, sample[1])).then(s => ({ p: join(SAMPLES, sample[1]), s }), () => null) : await findFile(path);
   if (!file) {
     const hit = REWRITES.find((r) => r.re.test(path));
     if (hit) file = await findFile(hit.to);
@@ -102,4 +106,8 @@ const mf = new Miniflare({
 });
 const url = await mf.ready;
 console.log(`Ready on ${url}`);
+if (TEST) {
+  const { seed } = await import('./seed-test.mjs');
+  seed({ port: process.env.PORT || 7860, slug: process.env.EVENT_SLUG, adminKey: process.env.ADMIN_KEY, dir: SAMPLES }).then(console.log, e => console.log(`seed failed: ${e.message}`));
+}
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { await mf.dispose(); process.exit(0); });

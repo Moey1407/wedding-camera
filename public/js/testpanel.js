@@ -2,6 +2,7 @@
 // Shown only when the server runs in test mode; the real wedding never has it.
 import { h } from './dom.js';
 import { api, slug } from './api.js';
+import { send } from './queue.js';
 import { cameraPermission } from './camera.js';
 
 export function testPanel(state, route) {
@@ -37,7 +38,7 @@ export function testPanel(state, route) {
     if (!st.me) throw new Error('join first');
     const need = st.me.left - target;
     for (let i = 0; i < need; i++) {
-      const res = await api.upload(await testFrame(st.event.frames - st.me.left + i + 1), `test-${Date.now()}-${i}`);
+      const res = await send(await testFrame(st.event.frames - st.me.left + i + 1), `test-${Date.now()}-${i}`);
       if (!res.ok) throw new Error(`upload ${res.status}`);
       say.textContent = `Filling: ${i + 1} of ${need}`;
     }
@@ -60,8 +61,10 @@ export function testPanel(state, route) {
   document.body.append(panel);
 }
 
-// a stand-in frame for testing: a warm gradient with the frame number, so test rolls are easy to read
+// a sample wedding photo (the test site has 39); a numbered gradient if they aren't there
 async function testFrame(n) {
+  const r = await fetch(`/samples/${String((n * 7) % 39 + 1).padStart(2, '0')}.jpg`).catch(() => null);
+  if (r?.ok && r.headers.get('content-type') === 'image/jpeg') return r.blob();
   const c = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), g = c.getContext('2d');
   const hue = (n * 37) % 360;
   const grad = g.createLinearGradient(0, 0, 900, 1200);

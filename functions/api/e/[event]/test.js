@@ -3,6 +3,7 @@
 // Body: { action }: 'reset' clears this guest's roll, circles and note; 'develop' opens every roll now;
 // 'undevelop' puts the develop time back to tomorrow.
 import { context, json, fail } from '../../../../server/http.js';
+import { filesOf } from '../../../../server/rules.js';
 
 export async function onRequestPost(ctx) {
   if (ctx.env.TEST_MODE !== '1') return fail(404, 'not found');
@@ -18,9 +19,10 @@ export async function onRequestPost(ctx) {
   }
   if (b.action !== 'reset') return fail(400, 'unknown action');
   const { results } = await ctx.env.DB.prepare('SELECT r2_key, live_key FROM photos WHERE guest_id = ?').bind(guest.id).all();
-  await Promise.all(results.flatMap(r => [r.r2_key, r.live_key].filter(Boolean)).map(k => ctx.env.PHOTOS.delete(k)));
+  await Promise.all(results.flatMap(filesOf).map(k => ctx.env.PHOTOS.delete(k)));
   await ctx.env.DB.batch([
     ctx.env.DB.prepare('DELETE FROM circles WHERE guest_id = ?').bind(guest.id),
+    ctx.env.DB.prepare('DELETE FROM picks WHERE guest_id = ?1 OR photo_id IN (SELECT id FROM photos WHERE guest_id = ?1)').bind(guest.id),
     ctx.env.DB.prepare('DELETE FROM photos WHERE guest_id = ?').bind(guest.id),
     ctx.env.DB.prepare('UPDATE guests SET note = NULL WHERE id = ?').bind(guest.id)
   ]);

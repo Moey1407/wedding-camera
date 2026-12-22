@@ -33,17 +33,18 @@ const SAMPLES = '/home/claude/rollmock/f/';
   // the couple's portal
   const c = await b.newPage({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 });
   c.on('pageerror', e => errs.push(e.message)); c.on('console', m => m.type() === 'error' && errs.push(m.text()));
-  await c.goto(BASE + E + '/couple#' + KEY); await c.waitForSelector('.tonight'); await c.waitForTimeout(1500);
+  await c.goto(BASE + E + '/couple#' + KEY); await c.waitForSelector('.now'); await c.waitForTimeout(1500);
   console.log('guest book:', await c.$$eval('.book blockquote', r => r.length), 'notes');
   await c.screenshot({ path: OUT + 'p2-portal.png', fullPage: true });
 
   // look: switch to dusty rose and modern type; the page recolours
-  await c.click('.look-opt[data-k=rose]'); await c.click('.look-opt[data-k=modern]'); await c.waitForTimeout(600);
+  console.log('tonight:', await c.textContent('.now'));
+  await c.click('.portal-nav >> text=Look'); await c.click('.look-opt[data-k=rose]'); await c.click('.look-opt[data-k=modern]'); await c.waitForTimeout(600);
   console.log('night colour now:', await c.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--night').trim()));
   const ev = await (await c.request.get(BASE + '/api' + E)).json(); console.log('look saved:', JSON.stringify(ev.event.look));
 
   // private hour: hide the first, keep the second, undo, keep
-  await c.click('text=Start the private hour'); await c.waitForSelector('.deck-pic[src]');
+  await c.click('.portal-nav >> text=Photos'); await c.click('text=Start the private hour'); await c.waitForSelector('.deck-pic[src]');
   await c.screenshot({ path: OUT + 'p3-private-hour.png' });
   await c.click('.deck-do >> text=Hide'); await c.waitForTimeout(500);
   await c.click('.deck-do >> text=Keep'); await c.waitForTimeout(500);
@@ -52,7 +53,7 @@ const SAMPLES = '/home/claude/rollmock/f/';
   const pic = await (await c.$('.deck-card')).boundingBox();
   await c.mouse.move(pic.x + pic.width / 2, pic.y + pic.height / 2); await c.mouse.down(); await c.mouse.move(pic.x + pic.width / 2 + 200, pic.y + pic.height / 2, { steps: 8 }); await c.mouse.up(); await c.waitForTimeout(500);
   console.log('after swipe right:', await c.textContent('.deck-count'));
-  await c.click('text=Done');
+  await c.click('.deck >> text=Done');
   const guestAlbum = await (await p.request.get(BASE + '/api' + E + '/album')).json();
   const adminAlbum = await (await admin('GET', '/album')).json();
   console.log('album: guest sees', guestAlbum.photos.length, 'of', adminAlbum.photos.length, '(one hidden)');

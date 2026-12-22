@@ -58,6 +58,21 @@ export async function addLive(photoCid, blob) {
   flush();
 }
 
+/** A small copy for the grids (about 70 KB), so nobody downloads 27 full photos over venue WiFi. */
+async function small(blob) {
+  const im = await createImageBitmap(blob), k = Math.min(1, 720 / Math.max(im.width, im.height));
+  const c = Object.assign(document.createElement('canvas'), { width: Math.round(im.width * k), height: Math.round(im.height * k) });
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  im.close?.();
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+}
+/** Send a frame, then its small copy. The small copy is a bonus: without it the original is shown. */
+export async function send(blob, cid) {
+  const res = await api.upload(blob, cid);
+  if (res.ok) await small(blob).then(s => api.uploadSmall(s, cid)).catch(() => {});
+  return res;
+}
+
 let running = false, wait = 1000, timer = null;
 /** Upload everything waiting, oldest first. Retries with growing gaps while the network is bad. */
 export async function flush() {
@@ -67,7 +82,7 @@ export async function flush() {
   try {
     const all = (await tx('readonly', s => s.getAll())).filter(x => x.event === slug).sort((a, b) => a.at - b.at);
     for (const shot of all) {
-      const res = shot.kind === 'live' ? await api.uploadLive(shot.blob, shot.photoCid) : await api.upload(shot.blob, shot.cid);
+      const res = shot.kind === 'live' ? await api.uploadLive(shot.blob, shot.photoCid) : await send(shot.blob, shot.cid);
       // 409: the roll was already full; 413/415: the phone made something we can't keep. Either way, stop retrying it.
       // a clip whose still hasn't arrived yet gets 404: keep it and try again
       if (res.ok || [409, 413, 415].includes(res.status)) await tx('readwrite', s => s.delete(shot.cid));

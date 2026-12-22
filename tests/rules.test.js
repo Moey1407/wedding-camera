@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clipType, cleanNote, cleanShotList, cleanLook, isDeveloped, canSeeOwnRoll, canSeeAlbum, canSeePhoto, checkCircles, cleanName, looksLikeJpeg, EVENT_ID } from '../server/rules.js';
+import { clipType, cleanNote, cleanShotList, cleanLook, isDeveloped, canSeeOwnRoll, canSeeAlbum, canSeePhoto, checkCircles, cleanName, looksLikeJpeg, EVENT_ID, filesOf } from '../server/rules.js';
 
 const ev = over => ({ develop_mode: 'later', develop_at: '2027-03-14T09:00:00+02:00', album: 'guests', own_roll: 'after', frames: 27, ...over });
 const before = Date.parse('2027-03-13T22:00:00+02:00'), after = Date.parse('2027-03-14T09:00:01+02:00');
@@ -62,5 +62,13 @@ describe('live photo clips', () => {
     const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0]);
     expect(clipType(mp4)).toBe('video/mp4'); expect(clipType(qt)).toBe('video/quicktime'); expect(clipType(webm)).toBe('video/webm');
     expect(clipType(new Uint8Array([0xff, 0xd8, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).toBe(null);
+  });
+});
+
+describe('deleting a photo', () => {
+  it('names every stored file, so none is left behind', () => {
+    expect(filesOf({ r2_key: 'a.jpg', live_key: 'a.live' })).toEqual(['a.jpg', 'a.jpg.small', 'a.live']);
+    expect(filesOf({ r2_key: 'a.jpg', live_key: null })).toEqual(['a.jpg', 'a.jpg.small']);
+    expect(filesOf({ r2_key: '', live_key: null })).toEqual([]);
   });
 });
