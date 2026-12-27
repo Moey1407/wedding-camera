@@ -384,3 +384,11 @@ body.paper-page { background: #F3EFE6; }
 .cam-steps h2 { margin: 0; font: 400 25px/1.2 var(--display); letter-spacing: .01em; text-wrap: balance; }
 .cam-steps p { margin: var(--s3) 0; color: var(--ink-soft); }
 .cam-steps ol { margin: 0 0 var(--s5); padding-left: 1.3em; display: grid; gap: var(--s2); }
+
+/* the opening countdown on the welcome, and where photos are */
+.join .countdown { font-size: clamp(44px, 14vw, 64px); line-height: 1; color: var(--ink); text-align: center; margin-bottom: var(--s2); }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.join .push .small { text-align: center; }
+.join form .push .small, .join label .small { text-align: left; }
+.stuck:empty { display: none; } .stuck .quiet { font-size: inherit; padding: 0 var(--s1); min-height: 0; opacity: 1; }
+.stuck { color: var(--paper); opacity: 1; }

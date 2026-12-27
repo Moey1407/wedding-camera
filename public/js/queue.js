@@ -2,7 +2,7 @@
 // Each one is held in memory and also written to the phone (IndexedDB), so it survives the page closing.
 // Written as plain bytes: Safari's private tabs refuse to store a Blob. If the phone won't store anything at all,
 // the shot still sends from memory, and leaving the page early asks first.
-import { api, slug } from './api.js';
+import { api, slug, clockNow, saved } from './api.js';
 import { h, plural } from './dom.js';
 
 const DB = 'wedcam', STORE = 'shots';
@@ -34,7 +34,11 @@ const atMost = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))])
 const load = () => loaded ||= atMost(tx('readonly', s => s.getAll()).then(all => all.forEach(x => {
   if (x.event === slug && !held.has(x.cid)) held.set(x.cid, { ...x, blob: x.blob || new Blob([x.bytes], { type: x.type }) });
 }), () => { /* nothing can be stored here, so nothing is left over */ }).then(() => { if (held.size) flush(); }), 1200);
-const waiting = async () => { await load(); return [...held.values()].sort((a, b) => a.at - b.at); };
+const all = async () => { await load(); return [...held.values()].sort((a, b) => a.at - b.at); };
+const waiting = async () => (await all()).filter(x => !x.stuck);
+/** Photos the server won't take (a full roll, a file it can't read). They're never thrown away: the guest can save them. */
+export const stuckShots = async () => (await all()).filter(x => x.stuck && x.kind !== 'live');
+export const letGo = cid => drop(cid).then(changed);
 
 async function keep(shot) {
   held.set(shot.cid, shot);
@@ -75,7 +79,7 @@ export function sendingLine() {
   const show = n => {
     if (!line.isConnected && line.dataset.seen) return stop();
     if (line.isConnected) line.dataset.seen = '1';
-    line.textContent = n ? `Sending ${plural(n, 'photo')}. Keep this page open.` : '';
+    line.textContent = !n ? '' : navigator.onLine === false ? `${plural(n, 'photo')} saved on this phone. ${n === 1 ? 'It sends' : 'They send'} when there’s signal.` : `Sending ${plural(n, 'photo')}. Keep this page open.`;
   };
   const stop = onChange(show);
   pendingCount().then(show);
@@ -89,7 +93,8 @@ export function newClientId() {
 
 export async function add(blob) {
   const cid = newClientId();
-  keep({ cid, event: slug, blob, at: Date.now() });
+  keep({ cid, event: slug, blob, at: clockNow() });
+  navigator.storage?.persist?.().catch(() => {});   // ask the phone not to clear these to save space
   changed();
   flush();
   return cid;
@@ -97,7 +102,7 @@ export async function add(blob) {
 
 /** The moving part of a live photo, sent after its still. */
 export async function addLive(photoCid, blob) {
-  keep({ cid: `live-${photoCid}`, kind: 'live', photoCid, event: slug, blob, at: Date.now() });
+  keep({ cid: `live-${photoCid}`, kind: 'live', photoCid, event: slug, blob, at: clockNow() });
   flush();
 }
 
@@ -110,11 +115,15 @@ async function small(blob) {
   return new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
 }
 /** Send a frame, then its small copy. The small copy is a bonus: without it the original is shown. */
-export async function send(blob, cid) {
-  const res = await api.upload(blob, cid);
+export async function send(blob, cid, at) {
+  const res = await api.upload(blob, cid, at);
   if (res.ok) await small(blob).then(s => api.uploadSmall(s, cid)).catch(() => {});
   return res;
 }
+
+const NAME = `name:${slug}`;
+/** The name this guest gave, remembered so the phone can join again by itself. */
+export const guestName = { read: () => { try { return localStorage.getItem(NAME) || ''; } catch { return ''; } }, write: n => { try { localStorage.setItem(NAME, n); } catch { /* private mode */ } } };
 
 let running = false, wait = 1000, timer = null;
 /** Upload everything waiting, oldest first, including frames taken meanwhile. Retries with growing gaps while the network is bad. */
@@ -125,10 +134,18 @@ export async function flush() {
   try {
     // look again after each one: a frame taken during an upload must not wait for the next visit
     for (let shot; (shot = (await waiting())[0]);) {
-      const res = shot.kind === 'live' ? await api.uploadLive(shot.blob, shot.photoCid) : await send(shot.blob, shot.cid);
-      // 409: the roll was already full; 413/415: the phone made something we can't keep. Either way, stop retrying it.
-      // a clip whose still hasn't arrived yet gets 404: keep it and try again
-      if (!res.ok && ![409, 413, 415].includes(res.status)) throw new Error(`upload ${res.status}`);
+      const res = shot.kind === 'live' ? await api.uploadLive(shot.blob, shot.photoCid) : await send(shot.blob, shot.cid, shot.at);
+      // this phone's place was lost (cookies cleared, or the server started again): take it back, then send
+      if (res.status === 401) { await api.join(guestName.read()); throw new Error('joined again'); }
+      // 409: the roll was already full; 413/415: a file the server can't keep; 403: shot outside the camera's hours. Stop
+      // sending it, but keep it on the phone. A clip whose still hasn't arrived yet gets 404: try again later.
+      if ([403, 409, 413, 415].includes(res.status)) {
+        if (shot.kind === 'live') { await drop(shot.cid); continue; }
+        shot.stuck = true; await keep(shot); changed(); continue;
+      }
+      if (!res.ok) throw new Error(`upload ${res.status}`);
+      // the phone's copy goes only when the server says it holds every byte
+      if (shot.kind !== 'live') { const got = await res.clone().json(); if (got.bytes !== shot.blob.size) throw new Error('not all of it arrived'); saved.sent(shot.cid); }
       await drop(shot.cid);
       wait = 1000;
       changed();
@@ -144,3 +161,24 @@ export async function flush() {
 
 addEventListener('online', flush);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
+
+/** A line with a button for photos that couldn't be added, so they can be saved to the phone's own photos. */
+export function stuckLine() {
+  const line = h('p', { class: 'small stuck', role: 'status' });
+  const show = async () => {
+    const shots = await stuckShots();
+    line.replaceChildren();
+    if (!shots.length) return;
+    line.append(`${plural(shots.length, 'photo')} couldn’t be added to the roll. ${shots.length === 1 ? 'It’s' : 'They’re'} safe on this phone. `,
+      h('button', { type: 'button', class: 'quiet', onclick: async () => {
+        const files = shots.map((x, i) => new File([x.blob], `wedding-${i + 1}.jpg`, { type: 'image/jpeg' }));
+        try {
+          if (navigator.canShare?.({ files })) await navigator.share({ files });
+          else for (const f of files) { const a = h('a', { href: URL.createObjectURL(f), download: f.name }); document.body.append(a); a.click(); a.remove(); }
+          for (const x of shots) await letGo(x.cid);
+        } catch { /* they closed the share sheet: keep them */ }
+      } }, shots.length === 1 ? 'Save it' : 'Save them'));
+  };
+  onChange(show); show();
+  return line;
+}

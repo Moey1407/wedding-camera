@@ -7,6 +7,29 @@ export function isDeveloped(event, now = Date.now()) {
   return event.develop_mode === 'instant' || now >= Date.parse(event.develop_at);
 }
 
+/** Where the camera is in its day. The server's clock decides, so every phone opens at the same moment. */
+export function cameraPhase(event, now = Date.now()) {
+  if (event.opens_at && now < Date.parse(event.opens_at)) return 'before';
+  if (event.closes_at && now >= Date.parse(event.closes_at)) return 'closed';
+  return 'open';
+}
+
+const LATE = 10 * 60e3;   // a frame shot in the last seconds, or by a phone whose clock is a little off
+/**
+ * Works out when a photo was taken from what the phone says, and whether the camera was open then.
+ * A photo that arrives hours late (no signal at the venue) still counts: what matters is when it was shot.
+ */
+export function takenAt(event, said, now = Date.now()) {
+  const t = Number(said), sane = Number.isFinite(t) && t > now - 30 * 864e5 && t <= now + 5 * 60e3;
+  const at = sane ? Math.min(t, now) : now;
+  if (event.opens_at && at < Date.parse(event.opens_at) - LATE) return { error: 'the camera isn’t open yet' };
+  if (event.closes_at && at > Date.parse(event.closes_at) + LATE) return { error: 'the camera has closed' };
+  return { at: new Date(at).toISOString().slice(0, 19).replace('T', ' ') };
+}
+
+/** One line of the couple's own words for the front page. */
+export const cleanLine = (raw, max) => typeof raw === 'string' ? raw.normalize('NFC').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, max) || null : null;
+
 /** A guest sees their own roll during the night only if the couple allows it. */
 export function canSeeOwnRoll(event, now = Date.now()) {
   return event.own_roll === 'during' || isDeveloped(event, now);

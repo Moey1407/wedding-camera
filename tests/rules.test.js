@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clipType, cleanNote, cleanShotList, cleanLook, isDeveloped, canSeeOwnRoll, canSeeAlbum, canSeePhoto, checkCircles, cleanName, looksLikeJpeg, EVENT_ID, filesOf, cleanInk } from '../server/rules.js';
+import { clipType, cleanNote, cleanShotList, cleanLook, isDeveloped, canSeeOwnRoll, canSeeAlbum, canSeePhoto, checkCircles, cleanName, looksLikeJpeg, EVENT_ID, filesOf, cleanInk, cameraPhase, takenAt } from '../server/rules.js';
 import { calendarEvent } from '../server/calendar.js';
 
 const ev = over => ({ develop_mode: 'later', develop_at: '2027-03-14T09:00:00+02:00', album: 'guests', own_roll: 'after', frames: 27, ...over });
@@ -88,5 +88,23 @@ describe('handwriting', () => {
   it('keeps real pen strokes and refuses anything else', () => {
     expect(cleanInk([[1, 2, 30, 40], [500, 300]])).toBe('[[1,2,30,40],[500,300]]');
     for (const bad of [null, [], [[1]], [[1, 2, 3]], [[1, 999]], [[1.5, 2]], [['<b>', 2]], [{ x: 1 }], [Array(20000).fill(1)]]) expect(cleanInk(bad)).toBe(null);
+  });
+});
+
+describe('opening and closing', () => {
+  const ev = { opens_at: '2027-03-13T15:00:00Z', closes_at: '2027-03-13T22:00:00Z' }, t = s => Date.parse(s);
+  it('follows the server clock', () => {
+    expect(cameraPhase(ev, t('2027-03-13T14:59:59Z'))).toBe('before');
+    expect(cameraPhase(ev, t('2027-03-13T15:00:00Z'))).toBe('open');
+    expect(cameraPhase(ev, t('2027-03-13T22:00:00Z'))).toBe('closed');
+    expect(cameraPhase({}, 0)).toBe('open');
+  });
+  it('keeps the time a photo was shot, even when it arrives the next day', () => {
+    expect(takenAt(ev, t('2027-03-13T20:10:00Z'), t('2027-03-14T08:00:00Z'))).toEqual({ at: '2027-03-13 20:10:00' });
+    expect(takenAt(ev, t('2027-03-13T22:05:00Z'), t('2027-03-13T22:06:00Z')).at).toBeTruthy();   // pressed as it closed
+    expect(takenAt(ev, t('2027-03-14T01:00:00Z'), t('2027-03-14T01:00:00Z')).error).toBeTruthy();
+    expect(takenAt(ev, t('2027-03-13T10:00:00Z'), t('2027-03-13T10:00:00Z')).error).toBeTruthy();
+    expect(takenAt({}, 'rubbish', t('2027-03-13T10:00:00Z'))).toEqual({ at: '2027-03-13 10:00:00' });
+    expect(takenAt({}, t('2030-01-01T00:00:00Z'), t('2027-03-13T10:00:00Z'))).toEqual({ at: '2027-03-13 10:00:00' });
   });
 });

@@ -6,6 +6,12 @@ import { calendarEvent } from '../../../../server/calendar.js';
 export async function onRequestGet(ctx) {
   const { event, guest, error } = await context(ctx);
   if (error) return error;
+  // before the day: when the camera opens. Nothing private in it, so nobody has to join first.
+  if (new URL(ctx.request.url).searchParams.get('for') === 'opening') {
+    if (!event.opens_at) return fail(404, 'no opening time');
+    const url = `${siteUrl(ctx.request)}/e/${event.id}`;
+    return ics(calendarEvent({ uid: `${event.id}-opening@wedding-camera`, start: new Date(event.opens_at), url, title: `${event.name_a} and ${event.name_b}: your camera opens`, text: `Your ${event.frames} frames are ready. Open your camera here: ${url}` }), 'your-camera.ics');
+  }
   if (!guest) return fail(401, 'join the wedding first');
   let ticket = guest.ticket;
   if (!ticket) {
@@ -18,5 +24,6 @@ export async function onRequestGet(ctx) {
     title: 'Your photos have developed',
     text: `Your roll from ${event.name_a} and ${event.name_b}’s wedding is ready. Open it here, and keep this link to yourself: ${link}`
   });
-  return new Response(body, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="your-photos.ics"', 'cache-control': 'no-store' } });
+  return ics(body, 'your-photos.ics');
 }
+const ics = (body, name) => new Response(body, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': `inline; filename="${name}"`, 'cache-control': 'no-store' } });

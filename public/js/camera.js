@@ -3,7 +3,7 @@ import { h, mount, plural } from './dom.js';
 import * as queue from './queue.js';
 import { openReel } from './reel.js';
 import { rollEnd } from './ending.js';
-import { api } from './api.js';
+import { api, clockNow } from './api.js';
 
 const MAX_EDGE = 2048, QUALITY = 0.85;
 const inAppBrowser = /Instagram|FBAN|FBAV|Line\/|Snapchat|TikTok|WhatsApp/i.test(navigator.userAgent);
@@ -249,13 +249,26 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) shutter.addEventListener(t, () => { shutter.classList.remove('down'); endHold(); });
   shutter.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && mode === 'live' && stream) { e.preventDefault(); shoot(); } });
 
-  const showPending = n => { pending.textContent = n ? `${plural(n, 'frame')} waiting for signal` : ''; };
+  // where the photos are: still on this phone, or safely away
+  let waited = 0;
+  const showPending = n => {
+    if (n && (navigator.onLine === false || n > 1)) { waited = n; pending.textContent = `${plural(n, 'photo')} saved on this phone, sending when there’s signal`; }
+    else if (!n && waited) { waited = 0; pending.textContent = 'All your photos are safe'; setTimeout(() => { if (pending.textContent.startsWith('All')) pending.textContent = ''; }, 3000); }
+    else if (!n) pending.textContent = '';
+  };
   queue.onChange(showPending);
   queue.pendingCount().then(showPending);
   document.addEventListener('visibilitychange', function vis() {
     if (!view.isConnected) { stop(); return document.removeEventListener('visibilitychange', vis); }
     if (document.hidden) stop(); else if (mode === 'live') start();
   });
+  // the camera closes for everyone together; the last half hour says so
+  if (event.closesAt) (function closing() {
+    const ms = Date.parse(event.closesAt) - clockNow();
+    if (ms <= 0) { if (view.isConnected && !recording) { stop(); onDone(); } return; }
+    if (ms < 18e5) { prompt.hidden = false; prompt.textContent = ms < 6e4 ? 'Last minute' : `The camera closes in ${plural(Math.ceil(ms / 6e4), 'minute')}`; }
+    setTimeout(() => view.isConnected && closing(), Math.min(ms, 15000));
+  })();
   resized.observe(film);
   if (left <= 0) shutter.disabled = true;
   layout();

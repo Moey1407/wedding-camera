@@ -1,6 +1,6 @@
 // GET/PUT /api/e/:event/admin/settings — the couple's switches. Needs the couple's secret key.
 import { context, json, fail, publicEvent } from '../../../../../server/http.js';
-import { cleanShotList, cleanLook, readInk } from '../../../../../server/rules.js';
+import { cleanLine, cleanShotList, cleanLook, readInk } from '../../../../../server/rules.js';
 
 const CHOICES = { develop_mode: ['later', 'instant'], album: ['couple', 'guests', 'link'], own_roll: ['during', 'after'] };
 // the table card: only these keys and values are stored
@@ -30,12 +30,16 @@ export async function onRequestGet(ctx) {
   ).bind(event.id, event.frames).first();
   // the live dashboard: the newest frames and the notes guests wrote on their rolls
   const db = ctx.env.DB;
-  const [recent, notes] = await Promise.all([
+  const [recent, notes, guests] = await Promise.all([
+   
     db.prepare(`SELECT p.id, p.taken_at AS takenAt, g.name AS by FROM photos p JOIN guests g ON g.id = p.guest_id
                 WHERE p.event_id = ? AND p.deleted = 0 ORDER BY p.taken_at DESC LIMIT 8`).bind(event.id).all(),
-    db.prepare(`SELECT name, note, note_ink AS ink FROM guests WHERE event_id = ? AND (note IS NOT NULL OR note_ink IS NOT NULL) ORDER BY rowid`).bind(event.id).all()
+    db.prepare(`SELECT name, note, note_ink AS ink FROM guests WHERE event_id = ? AND (note IS NOT NULL OR note_ink IS NOT NULL) ORDER BY rowid`).bind(event.id).all(),
+    // every roll and how full it is, busiest first
+    db.prepare(`SELECT g.name, COUNT(p.id) AS used, SUM(p.deleted = 0) AS photos, MAX(p.taken_at) AS last FROM guests g LEFT JOIN photos p ON p.guest_id = g.id
+                WHERE g.event_id = ? GROUP BY g.id ORDER BY used DESC, g.rowid LIMIT 500`).bind(event.id).all()
   ]);
-  return json({ event: publicEvent(event, ctx.env), stats, recent: recent.results, notes: notes.results.map(n => ({ ...n, ink: readInk(n.ink) })) });
+  return json({ event: publicEvent(event, ctx.env), stats, now: Date.now(), guests: guests.results, recent: recent.results, notes: notes.results.map(n => ({ ...n, ink: readInk(n.ink) })) });
 }
 
 export async function onRequestPut(ctx) {
@@ -43,7 +47,12 @@ export async function onRequestPut(ctx) {
   if (error) return error;
   let b;
   try { b = await ctx.request.json(); } catch { return fail(400, 'send json'); }
+  // a time is set, cleared with null, or left alone
+  const when = (v, now) => v === undefined ? now : v === null || v === '' ? null : Number.isNaN(Date.parse(v)) ? undefined : new Date(v).toISOString();
   const next = {
+    opens_at: when(b.opensAt, event.opens_at), closes_at: when(b.closesAt, event.closes_at),
+    paper_headline: b.paperHeadline === undefined ? event.paper_headline : cleanLine(b.paperHeadline, 90)?.replace(/\s+/g, ' ') ?? null,
+    paper_message: b.paperMessage === undefined ? event.paper_message : cleanLine(b.paperMessage, 600),
     develop_mode: b.developMode ?? event.develop_mode, album: b.album ?? event.album, own_roll: b.ownRoll ?? event.own_roll,
     film_look: b.filmLook === undefined ? event.film_look : b.filmLook ? 1 : 0,
     date_stamp: b.dateStamp === undefined ? event.date_stamp : b.dateStamp ? 1 : 0,
@@ -55,7 +64,10 @@ export async function onRequestPut(ctx) {
   if (b.developNow) next.develop_mode = 'later';
   for (const [k, ok] of Object.entries(CHOICES)) if (!ok.includes(next[k])) return fail(400, `bad ${k}`);
   if (Number.isNaN(Date.parse(next.develop_at))) return fail(400, 'bad develop time');
-  await ctx.env.DB.prepare('UPDATE events SET develop_mode = ?, album = ?, own_roll = ?, film_look = ?, date_stamp = ?, develop_at = ?, card_style = ?, shot_list = ?, look = ? WHERE id = ?')
-    .bind(next.develop_mode, next.album, next.own_roll, next.film_look, next.date_stamp, next.develop_at, next.card_style, next.shot_list, next.look, event.id).run();
+  if (next.opens_at === undefined || next.closes_at === undefined) return fail(400, 'bad time');
+  if (next.opens_at && next.closes_at && next.closes_at <= next.opens_at) return fail(400, 'the camera has to open before it closes');
+  if (next.opens_at && next.develop_mode === 'later' && !b.developNow && Date.parse(next.develop_at) <= Date.parse(next.opens_at)) return fail(400, 'the photos have to develop after the camera opens');
+  await ctx.env.DB.prepare('UPDATE events SET opens_at = ?, closes_at = ?, paper_headline = ?, paper_message = ?, develop_mode = ?, album = ?, own_roll = ?, film_look = ?, date_stamp = ?, develop_at = ?, card_style = ?, shot_list = ?, look = ? WHERE id = ?')
+    .bind(next.opens_at, next.closes_at, next.paper_headline, next.paper_message, next.develop_mode, next.album, next.own_roll, next.film_look, next.date_stamp, next.develop_at, next.card_style, next.shot_list, next.look, event.id).run();
   return json({ ok: true, developAt: next.develop_at });
 }

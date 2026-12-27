@@ -1,6 +1,6 @@
 // Decides which screen a guest sees: join, camera, sealed, their roll, or the album.
 import { h, mount, day } from './dom.js';
-import { api, slug } from './api.js';
+import { api, slug, clockNow } from './api.js';
 import * as queue from './queue.js';
 import { cameraView, warmCamera, coolCamera } from './camera.js';
 import { sheetView, seenRoll } from './sheet.js';
@@ -29,8 +29,10 @@ const garden = (...plants) => h('div', { class: 'garden', 'aria-hidden': 'true' 
 
 // The welcome: their names set letter by letter over a roll of film that's already turning.
 // Taking the camera winds the roll on and slides the page away into the camera.
-function joinView(event) {
+// Before the opening time the same page counts down, and every phone turns into a camera at the same moment.
+function joinView(event, waiting = false) {
   const name = h('input', { class: 'field', id: 'name', name: 'given-name', autocomplete: 'given-name', maxlength: 40, placeholder: 'Your first name (optional)', 'aria-label': 'Your first name, optional' });
+  name.value = queue.guestName.read();
   const go = h('button', { class: 'btn', type: 'submit' }, 'Take your camera');
   const letters = (text, from) => [...text].map((ch, i) => h('span', { class: 'ch', style: `--i:${from + i}` }, ch === ' ' ? '\u00a0' : ch));
   const reel = h('div', { class: 'reel', 'aria-hidden': 'true' }, h('div', { class: 'reel-run' },
@@ -41,6 +43,7 @@ function joinView(event) {
     const camera = event.developMode === 'instant' || Date.now() < Date.parse(event.developAt) ? warmCamera() : null;   // inside the tap, while the phone trusts it
     try {
       await Promise.all([api.join(name.value), camera]);
+      queue.guestName.write(name.value.trim());
       form.classList.add('leave');
       await new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520));
       route();
@@ -49,12 +52,17 @@ function joinView(event) {
     garden('fern', 'mock-orange'), h('div', { class: 'names' }, h('h1', { class: 'display', 'aria-label': `${event.nameA} and ${event.nameB}` },
       h('span', { class: 'line', 'aria-hidden': 'true' }, letters(event.nameA, 0)),
       h('span', { class: 'and', 'aria-hidden': 'true' }, h('span', { class: 'amp' }, letters('&', event.nameA.length)), ' ', h('span', { class: 'his' }, letters(event.nameB, event.nameA.length + 1))))),
-    h('p', { class: 'lede rise', style: '--d:900ms' }, h('span', { class: 'line' }, 'A camera for tonight.'), `${event.frames}\u00a0frames, developed ${event.developMode === 'instant' ? 'as you go' : day(event.developAt)}.`),
+    h('p', { class: 'lede rise', style: '--d:900ms' }, waiting ? [h('span', { class: 'line' }, `${event.frames}\u00a0frames, waiting for you.`), `Your camera opens ${day(event.opensAt)}.`]
+      : [h('span', { class: 'line' }, 'A camera for tonight.'), `${event.frames}\u00a0frames, developed ${event.developMode === 'instant' ? 'as you go' : day(event.developAt)}.`]),
     h('div', { class: 'reel-wrap' }, reel),
-    h('div', { class: 'push stack rise', style: '--d:1100ms' }, h('label', {}, name, h('span', { class: 'small' }, 'So you can find your photos later.')), go,
+    waiting ? h('div', { class: 'push stack rise', style: '--d:1100ms' }, countdown(event.opensAt),
+      h('a', { class: 'btn remind-open', href: api.openingUrl }, 'Remind me'),
+      h('p', { class: 'small', id: 'msg' }, 'Keep this page, or scan the card again on the day.'))
+    : h('div', { class: 'push stack rise', style: '--d:1100ms' }, h('label', {}, name, h('span', { class: 'small' }, 'So you can find your photos later.')), go,
       h('p', { class: 'small', id: 'msg' }, `Your photos go to ${event.nameA} and ${event.nameB}. `, h('a', { href: `/e/${slug}/privacy`, onclick: e => { e.preventDefault(); history.pushState(null, '', `/e/${slug}/privacy`); route(); } }, 'How your photos are kept'), '.')));
   const msg = form.querySelector('#msg');
   mount(form, { tone: 'sage' });
+  offlineReady();
 }
 
 // How photos are used, in plain words, and a way to delete everything you took.
@@ -82,16 +90,32 @@ function privacyView(state) {
 }
 
 // Before the develop time: your tin, closed and waiting, over a countdown to the morning. Drag the tin to turn it.
-function sealedView(state) {
-  const e = state.event, at = Date.parse(e.developAt);
-  const clockEl = h('p', { class: 'countdown', 'aria-live': 'off' });
+// Time left, by the server's clock, so it reaches zero on every phone together. Then the page moves on by itself.
+function countdown(iso) {
+  const at = Date.parse(iso), el = h('p', { class: 'countdown', 'aria-live': 'off' });
   const tick = () => {
-    const ms = at - Date.now();
-    if (ms <= 0) return route();
-    const s = Math.floor(ms / 1000), hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = s % 60;
-    clockEl.textContent = hh >= 48 ? `${Math.floor(hh / 24)} days` : `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-    setTimeout(() => clockEl.isConnected && tick(), 1000 - (Date.now() % 1000));
+    const ms = at - clockNow();
+    if (ms <= 0) return el.isConnected ? route() : setTimeout(tick, 300);
+    const s = Math.ceil(ms / 1000), two = n => String(n).padStart(2, '0'), hh = Math.floor(s / 3600);
+    el.textContent = hh >= 48 ? `${Math.floor(hh / 24)} days` : `${two(hh)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+    setTimeout(() => (el.isConnected || !el.dataset.seen) && tick(), 1000 - (clockNow() % 1000));
+    if (el.isConnected) el.dataset.seen = '1';
   };
+  tick();
+  return el;
+}
+
+// Keep a copy of the pages and pictures on the phone, so the camera opens in a room with no signal.
+function offlineReady() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(reg => setTimeout(() => {
+    const used = performance.getEntriesByType('resource').map(r => new URL(r.name)).filter(u => u.origin === location.origin && !u.pathname.startsWith('/api/')).map(u => u.pathname);
+    reg.active?.postMessage([...new Set(['/', '/css/tokens.css', '/css/app.css', '/js/canister.js', '/js/ending.js', '/js/ink.js', '/vendor/fflate.mjs', '/film/film-top.webp', '/film/film-bottom.webp', '/film/dust.webp', ...used])]);
+  }, 2500)).catch(() => {});
+}
+
+function sealedView(state) {
+  const e = state.event, clockEl = countdown(e.developAt);
   const stage = h('div', { class: 'canister', 'aria-hidden': 'true' });
   const sending = queue.sendingLine();
   mount(h('section', { class: 'view sealed waiting' }, garden('mock-orange', 'lace'), stage,
@@ -99,9 +123,8 @@ function sealedView(state) {
     clockEl,
     h('p', { class: 'lede' }, `It develops ${day(e.developAt)}.`),
     h('a', { class: 'btn ghost remind', href: api.reminderUrl }, 'Put it in my calendar'),
-    sending,
+    sending, queue.stuckLine(),
     tabsFor(state, '')), { tone: 'dark' });
-  tick();
   tin(stage, { event: e, mode: 'rest' }).then(t => { stage.classList.add('up'); t?.idle(); });
 }
 
@@ -114,6 +137,8 @@ function errorView(text) {
 async function stateWhenReady() {
   for (let tries = 0; ; tries++) {
     try { return await api.state(); } catch (err) {
+      // no signal at all: carry on with what this phone last knew, and the photos wait here until there is
+      if (!err.status) { const s = api.offlineState(); if (s?.me) return s; }
       if (err.status !== 503 && !(err.status === 404 && tries < 2) || tries >= 10) throw err;
       await new Promise(r => setTimeout(r, Math.min(3500, 700 + tries * 500)));
     }
@@ -133,6 +158,7 @@ export async function route() {
   const want = location.pathname.split('/')[3] || sub;
 
   if (want === 'privacy') return privacyView(state);
+  if (state.camera === 'before') return joinView(event, true);
   if (!me) {
     if (state.album && want === 'paper') return paperView({ tabs: null });
     return state.album && want === 'album' ? albumView({ event, tabs: null, member: false }) : joinView(event);
@@ -141,7 +167,7 @@ export async function route() {
   if (want === 'paper' && state.album) return paperView({ tabs: tabsFor(state, 'paper') }).catch(() => errorView('The paper isn’t out yet.'));
 
   const left = Math.max(0, me.left - await queue.pendingCount(me.sent));
-  state.canShoot = left > 0 && (event.developMode === 'instant' || !state.developed);
+  state.canShoot = left > 0 && state.camera !== 'closed' && (event.developMode === 'instant' || !state.developed);
   const showRoll = async () => {
     const roll = await api.roll();
     if (roll.sealed) return false;

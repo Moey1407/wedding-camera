@@ -50,6 +50,8 @@ export function testPanel(state, route) {
       run('Fill my roll to 4 frames left', () => fill(4)),
       run('Play the frame-27 ending', async () => { const { rollEnd } = await import('./ending.js'); panel.open = false; rollEnd({ event: (await api.state()).event, onDone: route }); }),
       run('Develop now (morning)', async () => { await api.test('develop'); await route(); }),
+      run('Before it opens (30 seconds)', async () => { await api.test('before'); panel.open = false; await route(); }),
+      run('Open the camera now', async () => { await api.test('open'); await route(); }),
       run('Undevelop (back to tonight)', async () => { await api.test('undevelop'); await route(); }),
       run('Reset my roll', async () => {
         await api.test('reset');
