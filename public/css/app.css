@@ -45,7 +45,6 @@ body.dark .dock { background: var(--night); border-color: color-mix(in srgb, var
 .notice { padding: var(--s3) var(--s4); border-radius: var(--radius); background: #EEF1EA; font-size: 15px; }
 body.dark .notice { background: color-mix(in srgb, var(--night), #fff 8%); }
 
-@media (min-width: 561px) { .join { overflow: visible; } body.sage { overflow-x: clip; } .join .reel-wrap { margin-inline: calc(50% - 50vw - 2px); } .join .reel { margin-inline: -40px; } }
 /* join: the roll already turning, the names set letter by letter */
 /* the welcome is exactly one screen: spare height is shared out around the film instead of making it scroll */
 .join { height: 100dvh; min-height: 0; overflow: hidden auto; }
@@ -58,6 +57,7 @@ body.dark .notice { background: color-mix(in srgb, var(--night), #fff 8%); }
 .join .field::placeholder { color: color-mix(in srgb, var(--ink), transparent 35%); }
 .join .small { color: var(--ink-soft); }
 .reel { --P: 92px; margin: 0 calc(var(--s5) * -1); transform: rotate(-2.5deg); filter: drop-shadow(0 12px 14px rgba(31, 42, 32, .32)); animation: reel-in 1300ms var(--settle) 500ms both; }
+@media (min-width: 561px) { .join { overflow: visible; } body.sage { overflow-x: clip; } .join .reel-wrap { margin-inline: calc(50% - 50vw - 2px); } .join .reel { margin-inline: -40px; } }
 .reel-run { display: flex; gap: calc(var(--P) * .0335); width: max-content; padding: calc(var(--P) * .238) 0 calc(var(--P) * .238); animation: run 90s linear infinite;
   background: url(/film/film-top.webp) 0 0 / calc(var(--P) * 7) calc(var(--P) * .238 + 1px) repeat-x, url(/film/film-bottom.webp) 0 100% / calc(var(--P) * 7) calc(var(--P) * .238 + 1px) repeat-x, linear-gradient(#B87A4A, #B87A4A) 0 calc(var(--P) * .238) / 100% calc(var(--P) * 1.288) no-repeat; }
 .reel-frame { position: relative; width: calc(var(--P) * .9665); height: calc(var(--P) * 1.288); border-radius: 1px; background: url(/film/film-frame-1.webp) center / cover; }
