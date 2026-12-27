@@ -21,13 +21,15 @@ export async function seed({ port, slug, adminKey, dir }) {
   if (stats?.photos > 0) return 'already has photos';
   const files = (await readdir(dir)).filter(f => f.endsWith('.jpg')).sort();
   await admin('PUT', { developMode: 'instant', dateStamp: true, shotList: ['the first dance', 'somebody laughing', 'the garden through the glass', 'hands'] });   // circles are only possible once a roll has developed
+  // spread over the evening just gone, busiest in the middle
+  const evening = Date.now() - 6 * 36e5, shotAt = n => Math.round(evening + 5.4 * 36e5 * (.5 + .5 * Math.sin((n * .618 % 1 - .5) * 2.6)));
   let i = 0;
   const all = [], people = [];
   for (const [name, n, note] of GUESTS) {
     const joined = await fetch(`${base}/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
     const cookie = joined.headers.get('set-cookie').split(';')[0], ids = [];
     for (let k = 0; k < n; k++, i++) {
-      const r = await fetch(`${base}/photos`, { method: 'POST', headers: { cookie, 'content-type': 'image/jpeg', 'x-client-id': `sample-${i}-photo` }, body: await readFile(`${dir}/${files[i % files.length]}`) });
+      const r = await fetch(`${base}/photos`, { method: 'POST', headers: { cookie, 'content-type': 'image/jpeg', 'x-client-id': `sample-${i}-photo`, 'x-taken-at': String(shotAt(i)) }, body: await readFile(`${dir}/${files[i % files.length]}`) });
       ids.push((await r.json()).id);
       await fetch(`${base}/small`, { method: 'POST', headers: { cookie, 'x-client-id': `sample-${i}-photo` }, body: await readFile(`${dir}/small/${files[i % files.length]}`) });
     }

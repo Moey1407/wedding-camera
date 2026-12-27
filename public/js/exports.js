@@ -6,6 +6,14 @@ import { stampText } from './dom.js';
 
 const bytes = async blob => new Uint8Array(await blob.arrayBuffer());
 const pad = n => String(n).padStart(3, '0');
+/** Give someone a file: the phone's share sheet where there is one (Save to Files, WhatsApp, Print), else a download. */
+export async function give(blob, name) {
+  const file = new File([blob], name, { type: blob.type });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { return await navigator.share({ files: [file] }); } catch (err) { if (err.name === 'AbortError') return; }
+  }
+  download(blob, name);
+}
 export function download(blob, name) {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); a.remove();

@@ -20,6 +20,13 @@ function sheet(strokes, box) {
 }
 function path(s) { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', line(s)); return p; }
 
+/** A saved note for the newspaper: its outline as path data, trimmed to the writing. k is how much of the card it filled. */
+export function inkShape(strokes) {
+  const xs = strokes.flatMap(s => s.filter((_, i) => i % 2 === 0)), ys = strokes.flatMap(s => s.filter((_, i) => i % 2));
+  const x = Math.min(...xs) - 6, y = Math.min(...ys) - 6, w = Math.max(...xs) - x + 6;
+  return { x, y, w, h: Math.max(...ys) - y + 6, k: w / W, d: strokes.map(line) };
+}
+
 /** A saved note as a picture, trimmed to the writing. */
 export function inkPicture(strokes, label) {
   const xs = strokes.flatMap(s => s.filter((_, i) => i % 2 === 0)), ys = strokes.flatMap(s => s.filter((_, i) => i % 2));
