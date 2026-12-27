@@ -34,17 +34,17 @@ const SAMPLES = '/home/claude/rollmock/f/';
   const c = await b.newPage({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 });
   c.on('pageerror', e => errs.push(e.message)); c.on('console', m => m.type() === 'error' && errs.push(m.text()));
   await c.goto(BASE + E + '/couple#' + KEY); await c.waitForSelector('.now'); await c.waitForTimeout(1500);
-  console.log('guest book:', await c.$$eval('.book blockquote', r => r.length), 'notes');
+  await c.click('.portal-nav >> text=Keepsakes'); console.log('guest book:', await c.$$eval('.book blockquote', r => r.length), 'notes'); await c.click('.portal-nav >> text=Home');
   await c.screenshot({ path: OUT + 'p2-portal.png', fullPage: true });
 
   // look: switch to dusty rose and modern type; the page recolours
   console.log('tonight:', await c.textContent('.now'));
-  await c.click('.portal-nav >> text=Look'); await c.click('.look-opt[data-k=rose]'); await c.click('.look-opt[data-k=modern]'); await c.waitForTimeout(600);
+  await c.click('.portal-nav >> text=Set up'); await c.click('.item >> text=The look'); await c.click('.look-opt[data-k=rose]'); await c.click('.look-opt[data-k=modern]'); await c.waitForTimeout(600);
   console.log('night colour now:', await c.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--night').trim()));
   const ev = await (await c.request.get(BASE + '/api' + E)).json(); console.log('look saved:', JSON.stringify(ev.event.look));
 
   // private hour: hide the first, keep the second, undo, keep
-  await c.click('.portal-nav >> text=Photos'); await c.click('text=Start the private hour'); await c.waitForSelector('.deck-pic[src]');
+  await c.click('.portal-nav >> text=Photos'); await c.click('.callout >> text=Start'); await c.waitForSelector('.deck-pic[src]');
   await c.screenshot({ path: OUT + 'p3-private-hour.png' });
   await c.click('.deck-do >> text=Hide'); await c.waitForTimeout(500);
   await c.click('.deck-do >> text=Keep'); await c.waitForTimeout(500);

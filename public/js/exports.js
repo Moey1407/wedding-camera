@@ -6,11 +6,12 @@ import { stampText } from './dom.js';
 
 const bytes = async blob => new Uint8Array(await blob.arrayBuffer());
 const pad = n => String(n).padStart(3, '0');
-/** Give someone a file: the phone's share sheet where there is one (Save to Files, WhatsApp, Print), else a download. */
+/** Give someone a file: the phone's share sheet where there is one (Save to Files, WhatsApp, Print), else a download.
+ * 'again' means the phone wants a fresh tap first, because making the file took longer than it allows. */
 export async function give(blob, name) {
   const file = new File([blob], name, { type: blob.type });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    try { return await navigator.share({ files: [file] }); } catch (err) { if (err.name === 'AbortError') return; }
+    try { return await navigator.share({ files: [file] }); } catch (err) { if (err.name === 'AbortError') return; if (err.name === 'NotAllowedError') return 'again'; }
   }
   download(blob, name);
 }
@@ -20,6 +21,20 @@ export function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 8000);
 }
 const zip = files => new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' });   // photos are already compressed
+
+/** A few chosen photos, with the film look if it's on: into the phone's own photos where it can, else as downloads. */
+export async function givePhotos(list, getBlob, event) {
+  const files = [];
+  for (const p of list) {
+    const orig = await getBlob(p.id), url = URL.createObjectURL(orig);
+    files.push(new File([(event.filmLook && await filmBlob(url, 2048)) || orig], `${safe(p.by || 'guest')} frame ${p.frame}.jpg`, { type: 'image/jpeg' }));
+    URL.revokeObjectURL(url);
+  }
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) { try { return await navigator.share({ files }); } catch (err) { if (err.name === 'AbortError') return; } }
+  if (files.length === 1) return download(files[0], files[0].name);
+  const all = {}; for (const [i, f] of files.entries()) all[`${pad(i + 1)} ${f.name}`] = await bytes(f);
+  download(zip(all), 'photos.zip');
+}
 
 /** Every original, named by order, photographer and frame. getBlob(id) fetches one photo. */
 export async function originalsZip(list, getBlob, progress) {

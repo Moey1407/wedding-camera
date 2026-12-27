@@ -11,17 +11,20 @@ const RING = 'M61 11C31 6 7 30 6 64c-1 35 21 57 47 56 27-1 43-27 42-58C94 30 74 
 /**
  * items: [{ id, src, small, caption, at, live, negative, mine, picked, circles }]
  * from: a function returning the element a photo came from, by index, for the opening and closing move.
+ * src, small and live may be functions, for photos that need the couple's key. actions: more buttons, [{ label(item), run(item, button, close) }].
  * picks: true in the album (circles go to the server), or a function (item, on) that says whether the circle was allowed.
  */
-export function viewer({ items, index = 0, event, from = () => null, picks = false, onPick }) {
+export function viewer({ items, index = 0, event, from = () => null, picks = false, onPick, actions = [] }) {
   let i = index, seq = 0;
   const stage = h('div', { class: 'v-stage' });
   const count = h('span', { class: 'v-count' });
   const close = h('button', { type: 'button', class: 'v-do', onclick: () => shut() }, 'Close');
   const save = h('button', { type: 'button', class: 'v-do', onclick: () => keep() }, 'Save');
   const ring = h('button', { type: 'button', class: 'v-ring', 'aria-pressed': 'false', onclick: () => pick() });
+  const val = v => Promise.resolve(typeof v === 'function' ? v() : v);
+  const more = actions.map(a => { const b = h('button', { type: 'button', class: `v-do${a.danger ? ' danger' : ''}`, onclick: () => Promise.resolve(a.run(items[i], b, () => shut())).then(r => { if (r !== false) paintRing(); }) }); return b; });
   const box = h('div', { class: 'viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Photo', tabindex: '-1' },
-    h('div', { class: 'v-top' }, count, close), stage, h('div', { class: 'v-bottom' }, save, picks ? ring : null));
+    h('div', { class: 'v-top' }, count, close), stage, h('div', { class: 'v-bottom' }, save, more, picks ? ring : null));
 
   function print(item) {
     const on = event.filmLook && !item.negative, look = item.negative ? 'negative' : '';
@@ -31,10 +34,10 @@ export function viewer({ items, index = 0, event, from = () => null, picks = fal
     // the small copy is already on screen somewhere, so it shows at once; the full one replaces it when it's ready
     showFilm(still, item.small || item.src, on, { lazy: false }).then(() => {
       if (still.naturalWidth > 1) el.style.setProperty('--ar', still.naturalWidth / still.naturalHeight);
-      if (!item.live) filmUrl(item.src, on, 2048).then(async u => { const full = new Image(); full.src = u; await full.decode(); still.src = u; }).catch(() => {});
+      if (!item.live) val(item.src).then(s => filmUrl(s, on, 2048)).then(async u => { const full = new Image(); full.src = u; await full.decode(); still.src = u; }).catch(() => {});
     });
     pic.append(still);
-    if (item.live) pic.append(...[filmVideo(h('video', { src: item.live, autoplay: true, muted: true, loop: true, playsinline: true, class: `clip ${look}`, 'aria-hidden': 'true' }), on)].flat());
+    if (item.live) val(item.live).then(live => pic.append(...[filmVideo(h('video', { src: live, autoplay: true, muted: true, loop: true, playsinline: true, class: `clip ${look}`, 'aria-hidden': 'true' }), on)].flat()));
     if (event.dateStamp && item.at && !item.negative) pic.append(h('span', { class: 'stamp' }, stampText(item.at)));
     const ink = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     ink.setAttribute('viewBox', '0 0 100 126'); ink.setAttribute('preserveAspectRatio', 'none'); ink.setAttribute('class', `v-ink${item.picked ? ' drawn' : ''}`);
@@ -55,13 +58,14 @@ export function viewer({ items, index = 0, event, from = () => null, picks = fal
     } else old?.remove();
     count.textContent = items.length > 1 ? `${i + 1} of ${items.length}` : '';
     paintRing();
-    for (const n of [items[i + 1], items[i - 1]]) if (n) filmUrl(n.small || n.src, event.filmLook && !n.negative);   // the neighbours, ready before the swipe
+    for (const n of [items[i + 1], items[i - 1]]) if (n) val(n.small || n.src).then(s => filmUrl(s, event.filmLook && !n.negative)).catch(() => {});   // the neighbours, ready before the swipe
   }
   const go = d => { if (!items[i + d]) return settle(); i += d; show(d); };
 
   function paintRing() {
     const it = items[i];
     save.hidden = !!it.negative;
+    more.forEach((b, k) => { b.textContent = actions[k].label(it); delete b.dataset.sure; });
     ring.hidden = picks === true && !!it.mine;
     ring.setAttribute('aria-pressed', String(!!it.picked));
     ring.textContent = it.picked ? `Circled${it.circles > 1 ? `, with ${it.circles - 1} other${it.circles > 2 ? 's' : ''}` : ''}` : it.circles ? `Circle it (${it.circles} so far)` : 'Circle it';
@@ -86,7 +90,7 @@ export function viewer({ items, index = 0, event, from = () => null, picks = fal
     const it = items[i];
     save.disabled = true; save.textContent = 'Saving';
     try {
-      const blob = (event.filmLook && await filmBlob(it.src, 2048)) || await (await fetch(it.src, { credentials: 'same-origin' })).blob();
+      const blob = (event.filmLook && await filmBlob(await val(it.src), 2048)) || await (await fetch(await val(it.src), { credentials: 'same-origin' })).blob();
       const file = new File([blob], `${slug}-${i + 1}.jpg`, { type: 'image/jpeg' });
       if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
       else { const a = h('a', { href: URL.createObjectURL(blob), download: file.name }); document.body.append(a); a.click(); a.remove(); }

@@ -88,12 +88,19 @@ def album():
     text('Album'); time.sleep(3); shot('13-album'); js("document.querySelectorAll('.album-grid button')[2].click()"); time.sleep(1.5); shot('14-album-viewer'); text('Close')
     return js("return {n:document.querySelectorAll('.album-grid button').length,wide:document.documentElement.scrollWidth-innerWidth}")
 step('album', album)
-def paper(): time.sleep(.5); text('Paper'); time.sleep(5); shot('15-paper'); return js("return {h:document.querySelector('.lead h2').textContent,wide:document.documentElement.scrollWidth-innerWidth}")
+def paper(): time.sleep(.5); text('Paper'); time.sleep(5); shot('15-paper'); return js("return {pages:document.querySelectorAll('.page').length,photos:[...document.querySelectorAll('.page .still')].filter(i=>i.naturalWidth>1).length,wide:document.documentElement.scrollWidth-innerWidth}")
 step('paper', paper)
 def couple():
     go(E + '/couple#' + KEY); wait('.now'); time.sleep(2.5); shot('16-tonight'); r = {}
-    for t in ['Photos', 'Keepsakes', 'Table cards', 'Look', 'Settings']:
+    for t in ['Photos', 'Keepsakes', 'Set up']:
         js("[...document.querySelectorAll('.portal-nav button')].find(b=>b.textContent===arguments[0]).click()", t); time.sleep(1.8); shot('17-' + t.replace(' ', '')); r[t] = js("return document.documentElement.scrollWidth-innerWidth")
+    for i, t in enumerate(['times', 'cards', 'look']):
+        js("document.querySelectorAll('.item')[arguments[0]].click()", i); time.sleep(1.5); shot('18-' + t); r[t] = js("return document.documentElement.scrollWidth-innerWidth"); js("document.querySelector('.back').click()"); time.sleep(.8)
     return r
 step('couple', couple)
+def pdf():
+    d.set_script_timeout(60)
+    return d.execute_async_script("""const done=arguments[0];(async()=>{const [{paperFile},{pages},{api}]=await Promise.all([import('/js/paper-pdf.js'),import('/js/paper-pages.js'),import('/js/api.js')]);
+      const a=api.admin(decodeURIComponent(location.hash.slice(1))),data=await a.paper();const f=await paperFile({event:data.event,sheets:pages(data),src:(i,s)=>a.photo(i,s),edge:w=>w>260?1600:w>170?1000:undefined});return {type:f.type,kb:Math.round(f.size/1024)}})().then(done,e=>done(String(e)))""")
+step('pdf', pdf)
 print('errors:', errs); d.quit()

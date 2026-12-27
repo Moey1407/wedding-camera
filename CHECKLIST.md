@@ -15,6 +15,19 @@ Rules from Mo (21 Dec):
 - [x] The test site fills itself with sample guests, photos, circles and notes, so every screen has something real in it (sample photos never ship)
 - [ ] Mo to set Camera to Ask on his iPhone and run the Camera check (log, 21 Dec: Safari refused with NotAllowedError)
 
+## 0b. Asked 27 Dec (Mo: PDF newspaper, opening time, safe photos, better portal, what Scene does better)
+- [x] Opening and closing times by the server's clock: countdown on the welcome, every phone opens together, calendar reminder, Test panel button
+- [x] Photos stay on the phone until the server confirms every byte; works with no signal, survives closing the page, a lost sign-in or a refused photo (save it to the phone)
+- [x] Newspaper shown as real A4 pages, tap to read closer, saved as a PDF with real text; half-hour chart; couple's own headline and message
+- [x] Couple's page rebuilt: Home that changes with the day, Photos with filters and select, Keepsakes with a live front page, Set up; works with the back button
+- [ ] Big-screen slideshow link for a TV or projector (Scene has it)
+- [ ] Voice messages from guests (Scene has it)
+- [ ] Clips with sound (Scene has it; ours are 3 s and silent)
+- [ ] Full camera resolution (Scene has it; ours stop at 2048 px)
+- [ ] Guests add photos from their camera roll afterwards (Scene: 30 days)
+- [ ] Save the whole album to the camera roll in one go (Scene has it)
+- [ ] Permanent hosting before the wedding: the test host wipes photos when it restarts
+
 ## 1. The morning: the developed roll ("Your roll")
 - [x] **"Your roll" redesigned (Mo picked A + B + C):** whole roll on a white lightbox sheet; frames sized to the roll so a short roll still fills the screen; no button sitting there
 - [x] B's loupe: press and hold a frame, a magnifier follows your finger

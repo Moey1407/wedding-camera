@@ -57,13 +57,15 @@ const SAMPLES = '/home/claude/rollmock/f/';
   console.log('album circle, was', theirs.circles, '→', await pick(theirs.id, true), 'again', await pick(theirs.id, true), 'off', await pick(theirs.id, false), 'own', await pick(own.id, true));
 
   // the paper, as a guest
-  await p.goto(BASE + E + '/paper'); await p.waitForSelector('.paper .lead img'); await p.waitForTimeout(3500);
-  console.log('paper:', await p.$eval('.lead h2', e => e.textContent), '|', await p.$$eval('.letter-cols blockquote', x => x.length), 'letters | moving:', await p.$$eval('.paper canvas.moving, .paper video.moving', x => x.length));
+  await p.goto(BASE + E + '/paper'); await p.waitForSelector('.page .slot img'); await p.waitForTimeout(3500);
+  console.log('paper:', await p.$$eval('.page', x => x.map(e => e.getAttribute('aria-label')).join(', ')), '|', 'moving:', await p.$$eval('.page canvas.moving, .page video.moving', x => x.length));
   await p.screenshot({ path: OUT + 'a4-paper.png', fullPage: true });
+  const t0 = Date.now();
+  const [pdf] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }).catch(async e => { console.log('button:', await p.textContent('.paper-do'), errs); throw e; }), p.click('text=Save as a PDF')]); await pdf.saveAs(OUT + 'paper.pdf'); console.log('pdf:', require('fs').readFileSync(OUT + 'paper.pdf').subarray(0, 5).toString(), Math.round(require('fs').statSync(OUT + 'paper.pdf').size / 1024), 'KB in', ((Date.now() - t0) / 1000).toFixed(1), 's');
 
   // the couple: paper with their key, exports, scan check
   const c = await b.newPage({ viewport: { width: 1280, height: 1000 }, acceptDownloads: true }); watch(c);
-  await c.goto(BASE + E + '/paper#' + KEY); await c.waitForSelector('.paper .lead img'); console.log('couple paper ok');
+  await c.goto(BASE + E + '/paper#' + KEY); await c.waitForSelector('.page .slot img'); console.log('couple paper ok');
   await c.goto(BASE + E + '/couple#' + KEY); await c.waitForSelector('.portal-nav');
   await c.click('.portal-nav >> text=Keepsakes');
   for (const [label, wait] of [['originals', 60000], ['prints', 180000]]) {
@@ -73,7 +75,7 @@ const SAMPLES = '/home/claude/rollmock/f/';
   }
   const film = c.waitForEvent('download', { timeout: 180000 }); await c.click('[aria-label="Download short film"]'); const ff = await film;
   console.log('film →', ff.suggestedFilename(), fs.statSync(await ff.path()).size, 'bytes'); fs.copyFileSync(await ff.path(), OUT + 'film.' + ff.suggestedFilename().split('.').pop());
-  await c.click('.portal-nav >> text=Table cards'); await c.click('text=Check it scans'); await c.waitForFunction(() => /Scan check|Couldn/.test(document.querySelector('[role=status]')?.textContent || ''), null, { timeout: 30000 });
+  await c.click('.portal-nav >> text=Set up'); await c.click('.item >> text=Table cards'); await c.click('text=Check it scans'); await c.waitForFunction(() => /Scan check|Couldn/.test(document.querySelector('[role=status]')?.textContent || ''), null, { timeout: 30000 });
   console.log('scan check:', await c.$eval('[role=status]', e => e.textContent));
 
   // privacy: delete everything I took

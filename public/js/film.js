@@ -134,7 +134,9 @@ export function filmVideo(video, on) {
     const tick = () => {
       if (!out.isConnected && frame > 5) return;
       frame++;
-      if (video.readyState >= 2) {
+      // clips rest while they're off the screen, or while something big is being made
+      const at = out.getBoundingClientRect();
+      if (video.readyState >= 2 && !document.body.classList.contains('busy') && (at.bottom > 0 && at.top < innerHeight || frame < 5)) {
         const w = Math.min(720, video.videoWidth), hgt = Math.round(video.videoHeight * w / video.videoWidth);
         draw(video, w, hgt, frame % 10);
         if (out.width !== w) { out.width = w; out.height = hgt; }
