@@ -61,6 +61,7 @@ async function findFile(path) {
 async function assets(request) {
   const url = new URL(request.url);
   let path = url.pathname;
+  if (path === '/version') return new Response(`${process.env.RENDER_GIT_COMMIT || 'local'} on ${process.env.RENDER_INSTANCE_ID || 'local'}, up ${Math.round(process.uptime())} s\n`, { headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });   // which copy is answering
   if (path.startsWith('/_headers') || path.startsWith('/_redirects')) path = '/404';
   const sample = TEST && /^\/samples\/(\d\d\.jpg)$/.exec(path);   // sample photos exist on the test site only
   let file = sample ? await stat(join(SAMPLES, sample[1])).then(s => ({ p: join(SAMPLES, sample[1]), s }), () => null) : await findFile(path);
@@ -110,4 +111,5 @@ if (TEST) {
   const { seed } = await import('./seed-test.mjs');
   seed({ port: process.env.PORT || 7860, slug: process.env.EVENT_SLUG, adminKey: process.env.ADMIN_KEY, dir: SAMPLES }).then(console.log, e => console.log(`seed failed: ${e.message}`));
 }
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { await mf.dispose(); process.exit(0); });
+// always gone within 5 s of being told to stop, so an old copy can't keep answering after a new one is up
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { console.log(`${sig}: stopping`); setTimeout(() => process.exit(0), 5000).unref(); mf.dispose().finally(() => process.exit(0)); });

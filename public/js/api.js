@@ -5,7 +5,9 @@ const base = `/api/e/${encodeURIComponent(slug)}`;
 async function call(path, opts = {}) {
   const res = await fetch(base + path, { credentials: 'same-origin', ...opts });
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
-  if (!res.ok || !data) throw Object.assign(new Error(data?.error || `error ${res.status}`), { status: res.ok ? 404 : res.status });
+  // an answer that isn't ours (a host waking up or swapping copies) is never "not found"
+  if (!data) throw Object.assign(new Error('waking up'), { status: 503 });
+  if (!res.ok) throw Object.assign(new Error(data.error || `error ${res.status}`), { status: res.status });
   return data;
 }
 const send = (method, path, body, headers = {}) =>

@@ -109,10 +109,20 @@ function errorView(text) {
     h('button', { class: 'btn ghost', type: 'button', onclick: route, style: 'max-width:240px;margin:24px auto 0' }, 'Try again')));
 }
 
+// The server may be starting: ask again quietly for up to half a minute before saying anything is wrong.
+async function stateWhenReady() {
+  for (let tries = 0; ; tries++) {
+    try { return await api.state(); } catch (err) {
+      if (err.status !== 503 && !(err.status === 404 && tries < 2) || tries >= 10) throw err;
+      await new Promise(r => setTimeout(r, Math.min(3500, 700 + tries * 500)));
+    }
+  }
+}
+
 export async function route() {
   if (sub === 'paper' && location.hash.length > 8) return paperView({ tabs: null, admin: api.admin(decodeURIComponent(location.hash.slice(1))) }).catch(() => errorView('Couldn’t open the paper.'));
   let state;
-  try { state = await api.state(); } catch (err) {
+  try { state = await stateWhenReady(); } catch (err) {
     return errorView(err.status === 404 ? 'This wedding camera doesn’t exist. Check the link on your card.' : 'No signal right now. Your photos are safe on this phone.');
   }
   const { event, me } = state;
