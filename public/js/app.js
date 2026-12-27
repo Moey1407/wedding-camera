@@ -24,6 +24,9 @@ function tabsFor(state, current) {
     h('a', { href: `/e/${slug}/${to}`, 'aria-current': to === current ? 'page' : false, onclick: e => { e.preventDefault(); history.pushState(null, '', `/e/${slug}/${to}`); route(); } }, label)));
 }
 
+// Real pressed flowers (Smithsonian herbarium sheets) laid on the page like a sun print.
+const garden = (...plants) => h('div', { class: 'garden', 'aria-hidden': 'true' }, plants.map(f => h('img', { src: `/flowers/${f}.webp`, class: `g-${f}`, alt: '' })));
+
 // The welcome: their names set letter by letter over a roll of film that's already turning.
 // Taking the camera winds the roll on and slides the page away into the camera.
 function joinView(event) {
@@ -42,7 +45,7 @@ function joinView(event) {
       route();
     } catch (err) { go.disabled = false; form.classList.remove('leave'); msg.textContent = `Couldn’t join: ${err.message}`; }
   } },
-    h('div', { class: 'names' }, h('h1', { class: 'display', 'aria-label': `${event.nameA} and ${event.nameB}` },
+    garden('fern', 'mock-orange'), h('div', { class: 'names' }, h('h1', { class: 'display', 'aria-label': `${event.nameA} and ${event.nameB}` },
       h('span', { class: 'line', 'aria-hidden': 'true' }, letters(event.nameA, 0)),
       h('span', { class: 'and', 'aria-hidden': 'true' }, h('span', { class: 'amp' }, letters('&', event.nameA.length)), ' ', letters(event.nameB, event.nameA.length + 1)))),
     h('p', { class: 'lede rise', style: '--d:900ms' }, `A camera for tonight. ${event.frames} frames, developed ${event.developMode === 'instant' ? 'as you go' : day(event.developAt)}.`),
@@ -90,7 +93,7 @@ function sealedView(state) {
   };
   const stage = h('div', { class: 'canister', 'aria-hidden': 'true' });
   const sending = queue.sendingLine();
-  mount(h('section', { class: 'view sealed waiting' }, stage,
+  mount(h('section', { class: 'view sealed waiting' }, garden('mock-orange', 'lace'), stage,
     h('h1', { class: 'display' }, state.me?.left === 0 ? 'Your roll is sealed' : 'Waiting to develop'),
     clockEl,
     h('p', { class: 'lede' }, `It develops ${day(e.developAt)}.`),

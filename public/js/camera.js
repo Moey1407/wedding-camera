@@ -67,7 +67,7 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
     film.style.setProperty('--gx', `${gx}px`);
     track.replaceChildren(...Array.from({ length: event.frames + 3 }, (_, k) => {
       const n = k, x = gx + (k - 1) * pitch, shot = shots.get(n);
-      return [h('div', { class: `frame f${k % 3}`, 'data-n': n, style: `left:${x}px` }, shot ? h('div', { class: 'neg-shot', style: `background-image:url("${shot}")` }) : null),
+      return [h('div', { class: "frame", 'data-n': n, style: `left:${x}px` }, shot ? h('div', { class: 'neg-shot', style: `background-image:url("${shot}")` }) : null),
         n > 0 ? h('span', { class: 'edge', style: `left:${x}px` }, `${n}  ${event.monogram} 400`) : null];
     }).flat().filter(Boolean));
     place();

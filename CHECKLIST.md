@@ -4,7 +4,7 @@ One list, in order. The morning comes first: the developed roll, then the newspa
 Anything Mo asked for or agreed to stays on this list until he says to drop it.
 
 Rules from Mo (21 Dec):
-- No more decoration. No drawn flowers, no CSS-faked film or drawn objects: real scans and textures, or clean.
+- Flowers and decoration are welcome again (Mo, 27 Dec), made from real things: pressed flowers, scans. No drawn flowers, no CSS-faked film or drawn objects: real scans and textures, or clean.
 - The welcome page is done unless Mo says otherwise.
 - Every reply ends with this backlog: done / doing next / waiting on Mo.
 
@@ -85,7 +85,8 @@ Rules from Mo (21 Dec):
 - [x] iPhone: once the live camera has failed on a phone, it remembers and opens the phone's camera on the first tap every time (no double tap), and the shot shows in the window then winds on
 - [ ] Mo's own phone still has the camera refused for this site: reset in Safari ▸ aA ▸ Website Settings ▸ Camera ▸ Allow to see the live viewfinder
 - [x] Drawn lavender sprig removed from the welcome
-- [x] The film on the welcome, camera, roll and inside the tin is a scan of a real 35mm negative (credited), graded to soft amber-brown because the first version was too red (Mo). Mo's own negatives can replace it
+- [x] The film on the welcome, camera, roll and inside the tin is a scan of a real 35mm negative (credited), as clear black-and-white negative (Mo liked neither the red nor the brown). Mo's own negatives can replace it
+- [x] Welcome and sealed screen: real pressed flowers as white sun-prints on sage, flat colour with real paper grain instead of the gradient, white button
 - [x] Each photo winds past on the film as a negative
 - [x] Guests write the note on the back of their roll by finger; the guest book and the newspaper show their real handwriting (typing still works)
 - [x] A real person's handwriting font on print captions, prompts and Good morning, until Mo's pages arrive

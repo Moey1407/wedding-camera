@@ -1,7 +1,7 @@
 // The couple's look: a colour preset, a type pairing and a date-stamp colour. Every guest screen,
 // the couple's page and the table card read these variables, so one choice changes everything.
 export const PALETTES = {
-  sage:      { label: 'Sage & white', bg: '#B5C4AA', night: '#2B3A2D', accent: '#A3B59A', deep: '#5E7558', ink: '#1F2A20', soft: '#4a5547', paper: '#FAFAF6', muted: '#BCC8B4' },
+  sage:      { label: 'Sage & white', bg: '#A9BB9E', night: '#2B3A2D', accent: '#A3B59A', deep: '#5E7558', ink: '#1F2A20', soft: '#4a5547', paper: '#FAFAF6', muted: '#BCC8B4' },
   rose:      { label: 'Dusty rose',   bg: '#E2C6C1', night: '#3A2A2B', accent: '#D7AFA9', deep: '#8C5B57', ink: '#2A1E1F', soft: '#5a4746', paper: '#FBF7F5', muted: '#D9C3C0' },
   navy:      { label: 'Navy & gold',  bg: '#C8D1DE', night: '#1B2435', accent: '#A9B7CC', deep: '#3E5276', ink: '#141B29', soft: '#414b5e', paper: '#F8F8F6', muted: '#B9C3D3' },
   champagne: { label: 'Champagne',    bg: '#E6DAC3', night: '#38301F', accent: '#D5C39F', deep: '#866F44', ink: '#2A2316', soft: '#5a5040', paper: '#FBF8F1', muted: '#D8CCB2' },

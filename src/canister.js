@@ -125,10 +125,10 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
   const roll = new Group();
   const ends = document.createElement('canvas'); ends.width = ends.height = 512;
   const e = ends.getContext('2d');
-  e.fillStyle = '#2a170a'; e.fillRect(0, 0, 512, 512);
-  for (let r = 250; r > 70; r -= 3) { e.strokeStyle = r % 9 ? '#5a3216' : '#7a4a22'; e.lineWidth = 1.5; e.beginPath(); e.arc(256, 256, r, 0, Math.PI * 2); e.stroke(); }   // the wound layers seen from the end
+  e.fillStyle = '#1d211f'; e.fillRect(0, 0, 512, 512);
+  for (let r = 250; r > 70; r -= 3) { e.strokeStyle = r % 9 ? '#4a524d' : '#78827b'; e.lineWidth = 1.5; e.beginPath(); e.arc(256, 256, r, 0, Math.PI * 2); e.stroke(); }   // the wound layers seen from the end
   const endTex = new CanvasTexture(ends); endTex.colorSpace = SRGBColorSpace;
-  const filmSide = new MeshStandardMaterial({ color: 0x1c120b, roughness: 0.28, metalness: 0.15 });   // the back of wound film: near-black, glossy
+  const filmSide = new MeshStandardMaterial({ color: 0x191d1b, roughness: 0.28, metalness: 0.15 });   // the back of wound film: near-black, glossy
   const filmEnd = new MeshStandardMaterial({ map: endTex, roughness: 0.5 });
   roll.add(new Mesh(new CylinderGeometry(0.84, 0.84, 1.7, 64), [filmSide, filmEnd, filmEnd]));
   const core = new Mesh(new CylinderGeometry(0.26, 0.26, 2.6, 40), dark); core.position.y = 0.2; roll.add(core);   // the spool pokes up through the lid
@@ -138,20 +138,19 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
   const s = strip.getContext('2d'), stripTex = new CanvasTexture(strip); stripTex.colorSpace = SRGBColorSpace; stripTex.anisotropy = 4;
   const picture = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
   const PITCH = 174, EDGE = 41, TALL = 225, LONG = 168;   // the scan's own proportions at this size
-  Promise.all([picture('/film/film-top.webp'), picture('/film/film-bottom.webp'), picture('/film/film-frame-1.webp'), ...frames.slice(-8).map(picture)]).then(([top, bottom, bare, ...shots]) => {
+  Promise.all([picture('/film/film-top.webp'), picture('/film/film-bottom.webp'), ...frames.slice(-8).map(picture)]).then(([top, bottom, ...shots]) => {
     s.setTransform(0, 1, -1, 0, 307, 0);   // draw along the film
-    s.fillStyle = '#B87A4A'; s.fillRect(0, EDGE, 1400, TALL);
+    s.fillStyle = '#C9D0C6'; s.fillRect(0, EDGE, 1400, TALL);
     for (let x = 0; x < 1400; x += PITCH * 7) { if (top) s.drawImage(top, x, 0, PITCH * 7, EDGE + 1); if (bottom) s.drawImage(bottom, x, EDGE + TALL - 1, PITCH * 7, EDGE); }
     for (let i = 0; i < 8; i++) {
-      const im = shots[shots.length - 1 - i] || bare, x = 6 + i * PITCH;
+      const im = shots[shots.length - 1 - i], x = 6 + i * PITCH;
       if (!im) continue;
       const sc = Math.max(LONG / im.width, TALL / im.height);
       s.drawImage(im, (im.width - LONG / sc) / 2, (im.height - TALL / sc) / 2, LONG / sc, TALL / sc, x, EDGE, LONG, TALL);
-      if (im === bare) continue;
-      // a negative by hand: inverted, then seen through the orange film base (canvas filters don't exist on iPhones)
+      // a negative by hand: inverted, then seen through the clear film base (canvas filters don't exist on iPhones)
       s.globalCompositeOperation = 'difference'; s.fillStyle = '#fff'; s.fillRect(x, EDGE, LONG, TALL);
-      s.globalCompositeOperation = 'saturation'; s.fillStyle = 'rgba(128,128,128,.55)'; s.fillRect(x, EDGE, LONG, TALL);
-      s.globalCompositeOperation = 'multiply'; s.fillStyle = '#D69A68'; s.fillRect(x, EDGE, LONG, TALL);
+      s.globalCompositeOperation = 'saturation'; s.fillStyle = '#808080'; s.fillRect(x, EDGE, LONG, TALL);
+      s.globalCompositeOperation = 'multiply'; s.fillStyle = '#DDE4DA'; s.fillRect(x, EDGE, LONG, TALL);
       s.globalCompositeOperation = 'source-over';
     }
     stripTex.needsUpdate = true;
