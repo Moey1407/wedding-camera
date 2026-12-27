@@ -21,8 +21,7 @@ export function testPanel(state, route) {
     } catch (err) {
       const ms = Math.round(performance.now() - t), after = await cameraPermission();
       const why = err.name !== 'NotAllowedError' ? 'The camera failed to start. Close other apps that use it, then try again.'
-        : ms < 400 ? 'Blocked by a setting: the phone said no without asking you. In iPhone Settings, open Apps, Safari, Camera and choose Ask. Then here: the page menu beside the address, Website Settings, Camera, Ask.'
-        : 'You were asked and it was not allowed. Reload the page and try again.';
+        : 'Blocked. If no question appeared, it is a setting: iPhone Settings, Apps, Safari, Camera, Allow. Then close Safari completely and open the link again.';
       api.diag({ what: `camera check ${before} to ${after} after ${ms}ms`, error: err.name, message: String(err.message).slice(0, 120) });
       return `${why} (${err.name}, ${before}, ${ms} ms)`;
     }

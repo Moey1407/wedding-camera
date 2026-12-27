@@ -16,6 +16,19 @@ const forgetNative = () => { try { localStorage.removeItem(NATIVE_KEY); } catch 
 /** 'granted' | 'prompt' | 'denied' | 'unknown', without asking the person anything. */
 export const cameraPermission = () => navigator.permissions?.query({ name: 'camera' }).then(p => p.state, () => 'unknown') ?? Promise.resolve('unknown');
 
+const ask = facing => navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+// The camera is asked for on "Take your camera", so the window is already live when the camera appears,
+// and a phone that refuses is known about before the first press of the shutter.
+let warm = null;
+export function warmCamera() {
+  if (!canLive) return Promise.resolve();
+  const began = performance.now();
+  warm = ask('environment').then(stream => ({ stream }), err => ({ err, ms: Math.round(performance.now() - began) }));
+  return Promise.race([warm, new Promise(r => setTimeout(r, 20000))]);
+}
+/** Let go of a camera that was asked for but isn't needed after all. */
+export function coolCamera() { warm?.then(w => w.stream?.getTracks().forEach(t => t.stop())); warm = null; }
+
 export function cameraView({ event, left, liveLeft = 5, negative = true, onDone, tabs }) {
   let frame = event.frames - left + 1, facing = 'environment', stream = null, flashOn = true, rolling = null;
 
@@ -43,17 +56,18 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
   const prompt = h('p', { class: 'prompt', hidden: !prompts.length });
   const showPrompt = () => { if (prompts.length) prompt.textContent = `Try: ${prompts[(frame - 1) % prompts.length]}`; };
   showPrompt();
+  // only on a phone that blocks the camera: how to get the live window
+  const help = h('button', { class: 'quiet cam-help', type: 'button', hidden: true, onclick: () => cameraHelp(event) }, 'Use the camera right here instead');
   const flashBtn = h('button', { type: 'button', hidden: true, 'aria-pressed': 'true', onclick: () => { flashOn = !flashOn; flashBtn.setAttribute('aria-pressed', flashOn); flashBtn.textContent = flashOn ? 'flash on' : 'flash off'; } }, 'flash on');
   const flipBtn = h('button', { type: 'button', onclick: flip, hidden: true }, 'selfie');
 
   const view = h('section', { class: 'view cam' },
     h('div', { class: 'bar' }, h('span', { class: 'mono' }, event.monogram), h('span', {}, flashBtn, flipBtn)),
     film,
-    h('div', { class: 'say' }, prompt, pending),
+    h('div', { class: 'say' }, prompt, pending), help,
     h('div', { class: 'ctl' }, h('div', { class: 'count' }, h('div', { class: 'drum' }, drum), h('small', {}, 'left')), shutter, last),
     tabs, flash);
   mount(view, { tone: 'dark' });
-  if (canLive) view.classList.add('capped');
 
   // The film is a scan of real 35mm negative. Portrait frames sit on it the way a half-frame camera shoots them:
   // one every four sprocket holes. All sizes come from the scan, as fractions of that distance (the pitch).
@@ -89,34 +103,35 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
     rolling = setTimeout(() => { now.textContent = to; drum.classList.remove('roll'); }, 160);
   }
 
-  // The lens opens on the first press, because phones only trust camera requests that come from a tap.
-  // If the camera is refused (or this is an app's built-in browser) the shutter quietly opens the
-  // phone's own camera instead: no error screen, the same 27 frames.
-  let mode = canLive && !rememberedNative() ? 'capped' : 'native', opening = null;
+  // The lens opens by itself. If the camera is refused (or this is an app's built-in browser) the shutter opens the
+  // phone's own camera instead: one press, no error screen, the same 27 frames.
+  let mode = !canLive || rememberedNative() ? 'native' : 'capped', opening = null, picking = false;
   async function start() {
-    if (mode === 'native') return false;
+    if (!canLive) return false;
     if (stream) return true;
     const asked = performance.now();
+    let ms;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
-      if (!view.isConnected) { stop(); return false; }
+      const w = facing === 'environment' && warm ? await warm : null; warm = null;
+      if (w?.err) { ms = w.ms; throw w.err; }
+      stream = w?.stream || await ask(facing);
+      if (!view.isConnected || picking) { stop(); return false; }
       video.srcObject = stream;
       video.classList.toggle('mirror', facing === 'user');
       flashBtn.hidden = facing !== 'user';
       flipBtn.hidden = false;
       await video.play().catch(() => {});
       if (mode !== 'live') { mode = 'live'; gate.classList.add('open'); view.classList.remove('capped'); }
+      help.hidden = true; forgetNative();
       return true;
     } catch (err) {
       mode = 'native';
-      // under ~300 ms means the phone refused without showing a question (a setting), longer means somebody tapped Don't Allow
-      const ms = Math.round(performance.now() - asked);
-      cameraPermission().then(state => {
-        try { localStorage.setItem(NATIVE_KEY, state); } catch { /* private mode */ }
-        api.diag({ what: `camera state ${state} after ${ms}ms`, error: err?.name || 'unknown', message: String(err?.message || '').slice(0, 120) });
-      });
+      ms ??= Math.round(performance.now() - asked);
+      try { localStorage.setItem(NATIVE_KEY, '1'); } catch { /* private mode */ }
+      api.diag({ what: `camera refused after ${ms}ms`, error: err?.name || 'unknown', message: String(err?.message || '').slice(0, 120) });
       flipBtn.hidden = true;
       view.classList.remove('capped');
+      help.hidden = err?.name !== 'NotAllowedError';
       return false;
     }
   }
@@ -124,7 +139,7 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
   function stop() { stream?.getTracks().forEach(t => t.stop()); stream = null; }
   function flip() { facing = facing === 'user' ? 'environment' : 'user'; flipBtn.textContent = facing === 'user' ? 'back camera' : 'selfie'; stop(); start(); }
 
-  const picker = h('input', { type: 'file', accept: 'image/jpeg,image/*', capture: 'environment', hidden: true, onchange: () => { const f = picker.files[0]; if (f) takeFile(f); picker.value = ''; } });
+  const picker = h('input', { type: 'file', accept: 'image/jpeg,image/*', capture: 'environment', hidden: true, oncancel: () => { picking = false; }, onchange: () => { picking = false; const f = picker.files[0]; if (f) takeFile(f); picker.value = ''; } });
   gate.append(picker);
 
   /** Grab exactly what the window shows, at up to 2048 px on the long side. */
@@ -218,12 +233,8 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
   // click or touchend, never from a touch's pointerdown.
   function openOrPick() {
     if (left <= 0 || mode === 'live') return;
-    if (mode === 'native') return picker.click();
-    const wasOpening = !!opening;   // already opening by itself because the camera was allowed before
-    open().then(ok => {
-      if (ok && wasOpening) shoot();
-      else if (!ok && mode === 'native') picker.click();   // may need a second tap if the permission prompt took long
-    });
+    if (mode === 'native') { picking = true; return picker.click(); }
+    open().then(ok => { if (ok) shoot(); });   // pressed while the lens was still opening: the photo is taken as soon as it is
   }
   shutter.addEventListener('pointerdown', e => {
     shutter.classList.add('down');
@@ -250,17 +261,22 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
   layout();
   // show the newest frame already on the server in the little window
   if (left < event.frames) api.reel().then(r => { const f = r.frames.at(-1); if (f && !shots.has(f.frame)) expose(f.frame, api.photoUrl(f.id, true)); if (f && !last.style.backgroundImage) last.style.backgroundImage = `url(${api.photoUrl(f.id, true)})`; }).catch(() => {});
-  // if the camera was allowed before, open the lens straight away; if it was refused, the very first tap
-  // opens the phone's own camera (no second tap needed)
-  if (rememberedNative()) view.classList.remove('capped');
-  if (canLive) cameraPermission().then(state => {
-    if (!view.isConnected) return;
-    if (state === 'denied') { mode = 'native'; view.classList.remove('capped'); return; }
-    const before = rememberedNative();
-    const settingChanged = before && before !== state && state !== 'unknown';
-    if (state !== 'granted' && !settingChanged) return;
-    forgetNative();
-    if (mode !== 'live') { mode = 'capped'; view.classList.add('capped'); }
-    if (state === 'granted') open();
-  });
+  // open the lens straight away. A phone that refused last time can use its own camera meanwhile, and is quietly tried
+  // again, so changing the setting is all it takes to get the live window back.
+  if (mode === 'capped') view.classList.add('capped');
+  open();
+}
+
+/** The steps that bring the live camera back on an iPhone. Safari only notices the change after it has been closed. */
+function cameraHelp(event) {
+  const iPhone = /iPhone|iPad/.test(navigator.userAgent);
+  const steps = iPhone
+    ? ['Open the iPhone’s Settings, then Apps, then Safari.', 'Tap Camera and choose Allow.', 'Close Safari completely: swipe up, then swipe Safari away.', 'Open this link again.']
+    : ['Tap the icon beside the address at the top.', 'Open Permissions and allow the camera.', 'Reload this page.'];
+  const box = h('dialog', { class: 'cam-steps', 'aria-label': 'Turn the camera on', onclose: () => box.remove() },
+    h('h2', {}, 'Your phone is blocking the camera here'),
+    h('p', {}, `You can keep shooting with the phone’s own camera. To see ${event.nameA} and ${event.nameB} right in this window:`),
+    h('ol', {}, steps.map(t => h('li', {}, t))),
+    h('button', { class: 'btn', type: 'button', onclick: () => box.close() }, 'Got it'));
+  document.body.append(box); box.showModal();
 }

@@ -2,7 +2,7 @@
 // A real 3D object (three.js), not a drawing. Built to public/js/canister.js by `npm run build`.
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
-  PMREMGenerator, DoubleSide, BackSide, MeshPhysicalMaterial, LatheGeometry, ExtrudeGeometry, Shape, Vector2, ACESFilmicToneMapping, PCFSoftShadowMap, ShadowMaterial,
+  PMREMGenerator, DoubleSide, BackSide, MeshPhysicalMaterial, LatheGeometry, BufferGeometry, Float32BufferAttribute, Vector2, ACESFilmicToneMapping, PCFSoftShadowMap, ShadowMaterial,
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, CylinderGeometry, PlaneGeometry,
   MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, HemisphereLight, DirectionalLight, SRGBColorSpace, Color
 } from 'three';
@@ -45,30 +45,33 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
   // the printed tin: the couple's deep colour with gold foil, like a fine perfume tin
-  const W = 2048, H = 1024;
+  const W = 3072, H = 978;   // the wall unrolled, in its true proportions, so letters aren't stretched
   const label = document.createElement('canvas'); label.width = W; label.height = H;
   const foil = document.createElement('canvas'); foil.width = W; foil.height = H;   // where the gold foil is: metal and glossy
   const g = label.getContext('2d'), f = foil.getContext('2d');
-  const gold = '#E2BE6C';
+  const gold = '#F0CC78';
   g.fillStyle = new Color(deep).multiplyScalar(0.8).getStyle(); g.fillRect(0, 0, W, H);
   f.fillStyle = '#000'; f.fillRect(0, 0, W, H);
-  const both = draw => { g.fillStyle = g.strokeStyle = gold; f.fillStyle = f.strokeStyle = '#fff'; draw(g); draw(f); };
+  const both = draw => { g.fillStyle = g.strokeStyle = gold; f.fillStyle = f.strokeStyle = '#b4b4b4'; draw(g); draw(f); };   // not quite pure metal, so the gold stays gold where it faces a dark part of the room
   both(c => {
-    c.lineWidth = 3;
-    for (const y of [90, 108, H - 108, H - 90]) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    c.lineWidth = 4;
+    for (const y of [84, 102, H - 102, H - 84]) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = '600 44px system-ui, sans-serif';
-    for (let x = 160; x < W; x += 560) c.fillText(`${monogram} 400  ·  27 EXP`, x, 160);
-    // about a third of the way round is all you see face-on, so long names get smaller rather than wrapping out of sight
-    const fit = (font, text) => { let px = 150; do { c.font = font(px); px -= 4; } while (px > 40 && c.measureText(text).width > 510); };
-    fit(px => `${px}px Gloock, Georgia, serif`, nameA); c.fillText(nameA, W / 2, 380);
-    fit(px => `italic ${px}px Newsreader, Georgia, serif`, `& ${nameB}`); c.fillText(`& ${nameB}`, W / 2, 530);
+    c.font = '600 50px system-ui, sans-serif'; if ('letterSpacing' in c) c.letterSpacing = '4px';
+    for (let x = W / 2 - W / 8; x < W * 1.2; x += W / 4) c.fillText(`${monogram} 400  ·  27 EXP`, x % W, 152);
+    // both names the same size, as large as fits on the part of the tin you see face-on
+    const hers = px => `${px}px Gloock, Georgia, serif`, his = px => `italic ${px}px Newsreader, Georgia, serif`;
+    if ('letterSpacing' in c) c.letterSpacing = '3px';
+    let px = 190; for (; px > 60; px -= 4) { c.font = hers(px); const a = c.measureText(nameA).width; c.font = his(px); if (Math.max(a, c.measureText(nameB).width) <= 700) break; }
+    c.font = hers(px); c.fillText(nameA, W / 2, 296);
+    c.font = his(px * 0.5); c.fillText('&', W / 2, 296 + px * 0.72);
+    c.font = his(px); c.fillText(nameB, W / 2, 296 + px * 1.36);
   });
   const tex = new CanvasTexture(label); tex.colorSpace = SRGBColorSpace;
   const foilTex = new CanvasTexture(foil);
   const roughFoil = document.createElement('canvas'); roughFoil.width = W; roughFoil.height = H;
-  const rf = roughFoil.getContext('2d'); rf.filter = 'invert(1)'; rf.drawImage(foil, 0, 0);   // foil glossy, print satin
-  rf.filter = 'none'; rf.globalAlpha = 0.08;
+  const rf = roughFoil.getContext('2d'); rf.fillStyle = '#fff'; rf.fillRect(0, 0, W, H); rf.globalCompositeOperation = 'difference'; rf.drawImage(foil, 0, 0); rf.globalCompositeOperation = 'source-over';   // foil glossy, print satin
+  rf.globalAlpha = 0.08;
   for (let i = 0; i < 9000; i++) { rf.fillStyle = Math.random() > 0.5 ? '#000' : '#fff'; rf.fillRect(Math.random() * W, Math.random() * H, 2, 2); }   // the slight unevenness of printed tin
   const roughTex = new CanvasTexture(roughFoil);
 
@@ -101,21 +104,39 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
   can.add(lidG);
   const base = new Mesh(new CylinderGeometry(1.06, 1.06, 0.02, 96), metal); base.position.y = -1.24; can.add(base);
 
-  // a wax seal pressed onto the front, with their monogram
-  const sealFace = document.createElement('canvas'); sealFace.width = sealFace.height = 512;
-  const sf = sealFace.getContext('2d');
-  sf.fillStyle = '#808080'; sf.fillRect(0, 0, 512, 512);
-  sf.strokeStyle = '#c8c8c8'; sf.lineWidth = 10; sf.beginPath(); sf.arc(256, 256, 178, 0, Math.PI * 2); sf.stroke();
-  sf.fillStyle = '#d8d8d8'; sf.textAlign = 'center'; sf.textBaseline = 'middle'; sf.font = '150px Gloock, Georgia, serif'; sf.fillText(monogram, 256, 268);
-  const bump = new CanvasTexture(sealFace);
-  const blob = new Shape();
-  for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, r = 0.3 * (1 + 0.06 * Math.sin(a * 7) + 0.04 * Math.sin(a * 3 + 1)); const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? blob.lineTo(x, y) : blob.moveTo(x, y); }
-  const sealGeo = new ExtrudeGeometry(blob, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 4, curveSegments: 40 });
-  // map the face texture straight across the seal
-  const uv = sealGeo.attributes.uv, pos = sealGeo.attributes.position;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 0.72 + 0.5, pos.getY(i) / 0.72 + 0.5);
-  const seal = new Mesh(sealGeo, new MeshPhysicalMaterial({ color: new Color(wax).multiplyScalar(0.55), roughness: 0.45, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.25, bumpMap: bump, bumpScale: 10 }));   // wax: a soft body under a glossy skin
-  seal.position.set(0, -0.62, 1.0); can.add(seal);
+  // A wax seal, modelled in relief: a fat uneven lip where the wax was pushed out, a flat pressed face, a raised ring and monogram.
+  const S = 512, face = document.createElement('canvas'); face.width = face.height = S;
+  const sf = face.getContext('2d', { willReadFrequently: true });
+  sf.fillStyle = '#000'; sf.fillRect(0, 0, S, S); sf.strokeStyle = sf.fillStyle = '#fff';
+  sf.lineWidth = 9; sf.beginPath(); sf.arc(S / 2, S / 2, 168, 0, Math.PI * 2); sf.stroke();
+  // the letters are set apart with a small ampersand between, so each one reads
+  sf.textBaseline = 'alphabetic'; sf.lineJoin = 'round'; sf.lineWidth = 3;
+  const bits = [...monogram].map(ch => { sf.font = `${ch === '&' ? 74 : 132}px Gloock, Georgia, serif`; return { ch, font: sf.font, w: sf.measureText(ch).width }; });
+  const gap = 9, full = bits.reduce((n, t) => n + t.w + gap, -gap), fitW = Math.min(1, 282 / full);
+  sf.save(); sf.translate(S / 2, S / 2 + 46 * fitW); sf.scale(fitW, fitW);
+  let penX = -full / 2; for (const t of bits) { sf.font = t.font; sf.fillText(t.ch, penX, 0); sf.strokeText(t.ch, penX, 0); penX += t.w + gap; }   // a hair bolder: wax can't hold thin strokes
+  sf.restore();
+  const raw = sf.getImageData(0, 0, S, S).data, relief = new Float32Array(S * S);
+  for (let y = 2; y < S - 2; y++) for (let x = 2; x < S - 2; x++) { let n = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) n += raw[((y + j) * S + x + i) * 4]; relief[y * S + x] = n / 25 / 255; }   // soft shoulders
+  const at = (x, y) => { const i = x | 0, j = y | 0, u = x - i, v = y - j, k = j * S + i; return (relief[k] * (1 - u) + relief[k + 1] * u) * (1 - v) + (relief[k + S] * (1 - u) + relief[k + S + 1] * u) * v; };
+  const R = 0.37, RINGS = 200, SPOKES = 420, spots = [], shades = [], faces = [], step = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const base3 = new Color(wax), hi = base3.clone().lerp(new Color('#ffffff'), 0.2), lo = base3.clone().multiplyScalar(0.42), mix = new Color();
+  for (let i = 0; i <= RINGS; i++) for (let j = 0; j <= SPOKES; j++) {
+    const a = j / SPOKES * Math.PI * 2, t = i / RINGS;
+    const edge = R * (1 + 0.045 * Math.sin(a * 5 + 0.6) + 0.03 * Math.sin(a * 3 + 2) + 0.018 * Math.sin(a * 11 + 1));
+    const r = t * (0.27 + (edge - 0.27) * t ** 3), x = Math.cos(a) * r, y = Math.sin(a) * r;   // the pressed face stays round, only the lip wanders
+    const up = r < 0.262 ? at(S / 2 + x / 0.27 * 178, S / 2 - y / 0.27 * 178) : 0;
+    const lip = step(0.262, 0.292, r) * Math.sqrt(Math.max(0, 1 - step(0.80, 1, t) ** 2));
+    const z = 0.03 * (1 - step(0.93, 1, t)) + 0.052 * lip + 0.021 * up;
+    spots.push(x, y, z + Math.sqrt(Math.max(0, 1 - x * x)) - 1);   // it hugs the curve of the tin
+    mix.copy(lo).lerp(hi, r < 0.262 ? 0.2 + 0.8 * up : 0.12 + 0.72 * lip);
+    shades.push(mix.r, mix.g, mix.b);
+    if (i && j) { const q = i * (SPOKES + 1) + j; faces.push(q, q - 1, q - SPOKES - 2, q, q - SPOKES - 2, q - SPOKES - 1); }
+  }
+  const sealGeo = new BufferGeometry(); sealGeo.setIndex(faces);
+  sealGeo.setAttribute('position', new Float32BufferAttribute(spots, 3)); sealGeo.setAttribute('color', new Float32BufferAttribute(shades, 3)); sealGeo.computeVertexNormals();
+  const seal = new Mesh(sealGeo, new MeshPhysicalMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.42, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.28 }));   // a soft body under a glossy skin
+  seal.position.set(0, -0.6, 1.0); seal.receiveShadow = true; can.add(seal);
 
   can.rotation.set(0.32, -0.9, 0.04);
   can.traverse(o => { if (o.isMesh) o.castShadow = true; });

@@ -2,7 +2,7 @@
 import { h, mount, day } from './dom.js';
 import { api, slug } from './api.js';
 import * as queue from './queue.js';
-import { cameraView } from './camera.js';
+import { cameraView, warmCamera, coolCamera } from './camera.js';
 import { sheetView, seenRoll } from './sheet.js';
 import { openTin } from './ending.js';
 import { tin } from './tin.js';
@@ -38,12 +38,13 @@ function joinView(event) {
       h('div', { class: 'reel-frame' }, h('b', {}, `${i + 1}  ${event.monogram} 400`))))));
   const form = h('form', { class: 'view join', onsubmit: async e => {
     e.preventDefault(); go.disabled = true;
+    const camera = event.developMode === 'instant' || Date.now() < Date.parse(event.developAt) ? warmCamera() : null;   // inside the tap, while the phone trusts it
     try {
-      await api.join(name.value);
+      await Promise.all([api.join(name.value), camera]);
       form.classList.add('leave');
       await new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520));
       route();
-    } catch (err) { go.disabled = false; form.classList.remove('leave'); msg.textContent = `Couldn’t join: ${err.message}`; }
+    } catch (err) { coolCamera(); go.disabled = false; form.classList.remove('leave'); msg.textContent = `Couldn’t join: ${err.message}`; }
   } },
     garden('fern', 'mock-orange'), h('div', { class: 'names' }, h('h1', { class: 'display', 'aria-label': `${event.nameA} and ${event.nameB}` },
       h('span', { class: 'line', 'aria-hidden': 'true' }, letters(event.nameA, 0)),

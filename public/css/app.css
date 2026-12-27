@@ -118,8 +118,8 @@ body.sage .btn { background: #F7F6F0; color: var(--ink); }
 .screenflash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 5; }
 .screenflash.on { opacity: 1; }
 /* the lens cap, and the iris that opens on the first press */
-.cap { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(60% 50% at 50% 45%, #1d241d, #070807); transition: opacity 400ms 200ms; }
-.cap span { font: 400 clamp(56px, 22vw, 120px)/1 var(--display); color: #2E3A2D; letter-spacing: -.02em; }
+.cap { position: absolute; inset: 0; display: grid; place-items: center; background: #0c0f0c; transition: opacity 400ms 200ms; }
+.cap span { font: 400 clamp(38px, 13vw, 76px)/1 var(--display); color: #4A5C4B; letter-spacing: .04em; }
 .gate.open .cap { opacity: 0; pointer-events: none; }
 .gate.open video { animation: iris 620ms cubic-bezier(.2, .8, .2, 1) backwards; }
 @keyframes iris {
@@ -377,3 +377,10 @@ body.paper-page { background: #F3EFE6; }
 
 .privacy { gap: var(--s3); } .privacy p { margin: 0; max-width: 60ch; } .privacy .display { margin-bottom: var(--s3); } .privacy .btn { margin-top: var(--s3); flex: none; }
 .join #msg a, .privacy a { color: inherit; }
+
+.cam-help { margin-top: -6px; }
+.cam-steps { width: min(100% - 40px, 400px); border: 0; border-radius: 18px; padding: var(--s5); background: var(--paper); color: var(--ink); }
+.cam-steps::backdrop { background: rgba(10, 14, 11, .72); }
+.cam-steps h2 { margin: 0; font: 400 25px/1.2 var(--display); letter-spacing: .01em; text-wrap: balance; }
+.cam-steps p { margin: var(--s3) 0; color: var(--ink-soft); }
+.cam-steps ol { margin: 0 0 var(--s5); padding-left: 1.3em; display: grid; gap: var(--s2); }
