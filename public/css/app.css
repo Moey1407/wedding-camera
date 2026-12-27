@@ -45,7 +45,7 @@ body.dark .dock { background: var(--night); border-color: color-mix(in srgb, var
 .notice { padding: var(--s3) var(--s4); border-radius: var(--radius); background: #EEF1EA; font-size: 15px; }
 body.dark .notice { background: color-mix(in srgb, var(--night), #fff 8%); }
 
-@media (min-width: 620px) { .join { overflow: visible; } body.sage { overflow-x: clip; } .join .reel-wrap { margin-inline: calc(50% - 50vw - 2px); } .join .reel { margin-inline: -40px; } }
+@media (min-width: 561px) { .join { overflow: visible; } body.sage { overflow-x: clip; } .join .reel-wrap { margin-inline: calc(50% - 50vw - 2px); } .join .reel { margin-inline: -40px; } }
 /* join: the roll already turning, the names set letter by letter */
 /* the welcome is exactly one screen: spare height is shared out around the film instead of making it scroll */
 .join { height: 100dvh; min-height: 0; overflow: hidden auto; }
