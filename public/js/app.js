@@ -47,8 +47,8 @@ function joinView(event) {
   } },
     garden('fern', 'mock-orange'), h('div', { class: 'names' }, h('h1', { class: 'display', 'aria-label': `${event.nameA} and ${event.nameB}` },
       h('span', { class: 'line', 'aria-hidden': 'true' }, letters(event.nameA, 0)),
-      h('span', { class: 'and', 'aria-hidden': 'true' }, h('span', { class: 'amp' }, letters('&', event.nameA.length)), ' ', letters(event.nameB, event.nameA.length + 1)))),
-    h('p', { class: 'lede rise', style: '--d:900ms' }, `A camera for tonight. ${event.frames} frames, developed ${event.developMode === 'instant' ? 'as you go' : day(event.developAt)}.`),
+      h('span', { class: 'and', 'aria-hidden': 'true' }, h('span', { class: 'amp' }, letters('&', event.nameA.length)), ' ', h('span', { class: 'his' }, letters(event.nameB, event.nameA.length + 1))))),
+    h('p', { class: 'lede rise', style: '--d:900ms' }, h('span', { class: 'line' }, 'A camera for tonight.'), `${event.frames}\u00a0frames, developed ${event.developMode === 'instant' ? 'as you go' : day(event.developAt)}.`),
     h('div', { class: 'reel-wrap' }, reel),
     h('div', { class: 'push stack rise', style: '--d:1100ms' }, h('label', {}, name, h('span', { class: 'small' }, 'So you can find your photos later.')), go,
       h('p', { class: 'small', id: 'msg' }, `Your photos go to ${event.nameA} and ${event.nameB}. `, h('a', { href: `/e/${slug}/privacy`, onclick: e => { e.preventDefault(); history.pushState(null, '', `/e/${slug}/privacy`); route(); } }, 'How your photos are kept'), '.')));

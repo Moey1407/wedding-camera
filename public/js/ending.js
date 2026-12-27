@@ -10,21 +10,21 @@ export async function rollEnd({ event, onDone }) {
   const stage = h('div', { class: 'canister', 'aria-hidden': 'true' });
   const status = h('p', { class: 'small', role: 'status' });
   const seal = h('button', { class: 'btn', type: 'button' }, 'Seal the roll');
-  const typed = h('textarea', { class: 'note-field', id: 'note', maxlength: 280, rows: 4, placeholder: `A line for ${event.nameA} and ${event.nameB}`, 'aria-label': `A note for ${event.nameA} and ${event.nameB}`, hidden: true });
-  const pad = inkPad({ hint: `to ${event.nameA} & ${event.nameB}`, onWrite: () => { again.hidden = false; } });
+  const typed = h('textarea', { class: 'note-field', id: 'note', maxlength: 280, rows: 4, placeholder: `Dear ${event.nameA} and ${event.nameB}…`, 'aria-label': `A note for ${event.nameA} and ${event.nameB}` });
+  const pad = inkPad({ hint: 'write here with your finger', onWrite: () => { again.hidden = false; } });
+  pad.el.hidden = true;
   const again = h('button', { class: 'quiet', type: 'button', hidden: true, onclick: () => { pad.clear(); again.hidden = true; } }, 'Start again');
-  const swap = h('button', { class: 'quiet', type: 'button', onclick: () => {
-    const typing = typed.hidden;
-    typed.hidden = !typing; pad.el.hidden = typing; again.hidden = typing || !pad.strokes().length;
-    swap.textContent = typing ? 'Write it by hand' : 'Type it';
-    if (typing) typed.focus();
-  } }, 'Type it');
+  // typing is the usual way; writing by hand is offered right beside it
+  const ways = [['Type', false], ['Write by hand', true]].map(([label, hand]) => h('button', { type: 'button', 'aria-pressed': String(!hand), onclick: () => {
+    typed.hidden = hand; pad.el.hidden = !hand; again.hidden = !hand || !pad.strokes().length;
+    ways.forEach((b, i) => b.setAttribute('aria-pressed', String(!!i === hand)));
+  } }, label));
   const skip = h('button', { class: 'quiet', type: 'button', onclick: () => onDone() }, 'Leave it blank');
   const view = h('section', { class: 'view ending' }, stage,
     h('div', { class: 'roll-back' },
       h('h1', { class: 'display' }, 'That’s your roll'),
-      h('p', { class: 'ask' }, 'Write on the back of it with your finger. They’ll read it in your handwriting.'),
-      pad.el, typed, h('div', { class: 'note-do' }, again, swap, skip), status, seal, queue.sendingLine()));
+      h('p', { class: 'ask' }, 'Leave them a note on the back.'),
+      h('div', { class: 'ways', role: 'group', 'aria-label': 'How to write your note' }, ways), typed, pad.el, h('div', { class: 'note-do' }, again, skip), status, seal, queue.sendingLine()));
   mount(view, { tone: 'dark' });
 
   seal.addEventListener('click', async () => {

@@ -13,7 +13,7 @@
 :root {
   /* night: the camera; paper: the morning */
   --night: #2B3A2D;      /* deep sage: the camera body */
-  --sage-bg: #A9BB9E;    /* the welcome */
+  --sage-bg: #9DB192;    /* the welcome */
   --film: #0d0d0b;
   --film-base: #1b1813;
   --film-clear: rgb(226 232 224 / .86);   /* the clear base of black-and-white film, a little see-through */

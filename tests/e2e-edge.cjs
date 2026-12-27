@@ -24,7 +24,6 @@ const BASE = 'http://127.0.0.1:8788', E = '/e/naadira-muhammed';
   await p.waitForSelector('.ending.settled', { timeout: 40000 });
   console.log('canister drawn:', await p.$eval('.canister canvas', c => c.width > 0).catch(() => false));
   await p.screenshot({ path: '/home/claude/wedcam/tests/shots/8-canister.png' });
-  await p.click("text=Type it");
   await p.fill('.note-field', 'Mabrook! Best night. <b>no tags</b>');
   await p.click('text=Seal the roll'); await p.waitForTimeout(1500);
   console.log('after the roll:', (await p.textContent('main')).replace(/\s+/g, ' ').slice(0, 120));

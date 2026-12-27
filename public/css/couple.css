@@ -43,7 +43,7 @@
 .pick[hidden] { display: none; }
 
 /* tonight, as a sentence */
-.now { margin: 0; font: 400 clamp(27px, 7.4vw, 40px)/1.18 var(--display); letter-spacing: -.01em; text-wrap: balance; font-variant-numeric: lining-nums; }
+.now { margin: 0; font: 400 clamp(27px, 7.4vw, 40px)/1.18 var(--display); letter-spacing: .005em; text-wrap: balance; font-variant-numeric: lining-nums; }
 .reveal { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); flex-wrap: wrap; padding: var(--s4) 0; border-bottom: 1px solid var(--line); }
 .reveal b { font-weight: 500; display: block; }
 .reveal .small { margin: 2px 0 0; }

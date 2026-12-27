@@ -87,8 +87,9 @@ Rules from Mo (21 Dec):
 - [x] Drawn lavender sprig removed from the welcome
 - [x] The film on the welcome, camera, roll and inside the tin is a scan of a real 35mm negative (credited), as clear black-and-white negative (Mo liked neither the red nor the brown). Mo's own negatives can replace it
 - [x] Welcome and sealed screen: real pressed flowers as white sun-prints on sage, flat colour with real paper grain instead of the gradient, white button
+- [x] Welcome contrast (Mo): dark film, deep-green fern, deeper sage, his name white with an ink outline
 - [x] Each photo winds past on the film as a negative
-- [x] Guests write the note on the back of their roll by finger; the guest book and the newspaper show their real handwriting (typing still works)
+- [x] Guests write the note on the back of their roll by finger; the guest book and the newspaper show their real handwriting. Typing is the default, with Write by hand beside it (Mo)
 - [x] A real person's handwriting font on print captions, prompts and Good morning, until Mo's pages arrive
 - [x] Newspaper photos arrive as printed ink dots and open into colour as you scroll (from Mo's saved references; off for reduced motion and in print)
 - [x] Calendar reminder with a private link back to the roll
