@@ -58,7 +58,7 @@ export async function openReel({ event, onClose }) {
     showFilm(img, f.small || f.src, event.filmLook && !neg);
     return h('button', { type: 'button', class: 'reel-frame-btn', 'aria-label': `Frame ${f.frame}, ${clock(f.at)}${f.waiting ? ', still sending' : ''}`, onclick: () =>
       viewer({ items, index: i, event, from: n => track.children[n]?.querySelector('img') }) },
-      img, h('span', { class: 'reel-edge' }, `${f.frame} ▸ ${f.frame}A`), f.waiting ? h('span', { class: 'reel-wait' }, 'sending') : null);
+      img, h('span', { class: 'reel-edge' }, `${f.frame}  ${event.monogram} 400`), f.waiting ? h('span', { class: 'reel-wait' }, 'sending') : null);
   }));
   // open on the newest frame
   requestAnimationFrame(() => { track.scrollLeft = track.scrollWidth; });

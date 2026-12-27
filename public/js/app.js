@@ -32,7 +32,7 @@ function joinView(event) {
   const letters = (text, from) => [...text].map((ch, i) => h('span', { class: 'ch', style: `--i:${from + i}` }, ch === ' ' ? '\u00a0' : ch));
   const reel = h('div', { class: 'reel', 'aria-hidden': 'true' }, h('div', { class: 'reel-run' },
     [0, 1].flatMap(() => Array.from({ length: event.frames }, (_, i) =>
-      h('div', { class: 'reel-frame' }, h('b', {}, `${i + 1} ▸ ${i + 1}A`), h('i', {}, `${event.monogram} 400`))))));
+      h('div', { class: 'reel-frame' }, h('b', {}, `${i + 1}  ${event.monogram} 400`))))));
   const form = h('form', { class: 'view join', onsubmit: async e => {
     e.preventDefault(); go.disabled = true;
     try {

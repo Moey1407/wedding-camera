@@ -61,7 +61,7 @@ Rules from Mo (21 Dec):
 
 - [x] Every screen reviewed with real-looking photos at iPhone size (22 Dec)
 - [x] Small copies of every photo for the grids (about 70 KB instead of 700 KB)
-- [ ] WebKit (Safari's engine) test run: download blocked here, so only a real iPhone has the last word
+- [x] WebKit (Safari's engine): the whole guest journey passes, including writing by finger (tests/webkit.py). A real iPhone still has the last word
 
 ## 5. Live photos
 - [x] Live photos: hold the shutter (records up to 3 s, kept if held over 1.2 s), 5 per roll enforced by the server, ~1.2 Mbit/s clips, LIVE mark on the sheet, plays in the viewer and the paper
@@ -85,7 +85,11 @@ Rules from Mo (21 Dec):
 - [x] iPhone: once the live camera has failed on a phone, it remembers and opens the phone's camera on the first tap every time (no double tap), and the shot shows in the window then winds on
 - [ ] Mo's own phone still has the camera refused for this site: reset in Safari ▸ aA ▸ Website Settings ▸ Camera ▸ Allow to see the live viewfinder
 - [x] Drawn lavender sprig removed from the welcome
-- [ ] Swap the welcome's CSS film strip for a real scan (Mo: photograph real negatives on a laptop screen at full brightness). The camera's film frame stays for now (Mo)
+- [x] The film on the welcome, camera, roll and inside the tin is a scan of a real 35mm negative (credited), graded to soft amber-brown because the first version was too red (Mo). Mo's own negatives can replace it
+- [x] Each photo winds past on the film as a negative
+- [x] Guests write the note on the back of their roll by finger; the guest book and the newspaper show their real handwriting (typing still works)
+- [x] A real person's handwriting font on print captions, prompts and Good morning, until Mo's pages arrive
+- [x] Calendar reminder with a private link back to the roll
 
 ## 8. Before the wedding
 - [x] Deleting a photo also deletes its live clip and small copy (the clip used to stay behind)

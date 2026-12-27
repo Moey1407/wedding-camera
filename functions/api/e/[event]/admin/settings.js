@@ -1,6 +1,6 @@
 // GET/PUT /api/e/:event/admin/settings — the couple's switches. Needs the couple's secret key.
 import { context, json, fail, publicEvent } from '../../../../../server/http.js';
-import { cleanShotList, cleanLook } from '../../../../../server/rules.js';
+import { cleanShotList, cleanLook, readInk } from '../../../../../server/rules.js';
 
 const CHOICES = { develop_mode: ['later', 'instant'], album: ['couple', 'guests', 'link'], own_roll: ['during', 'after'] };
 // the table card: only these keys and values are stored
@@ -33,9 +33,9 @@ export async function onRequestGet(ctx) {
   const [recent, notes] = await Promise.all([
     db.prepare(`SELECT p.id, p.taken_at AS takenAt, g.name AS by FROM photos p JOIN guests g ON g.id = p.guest_id
                 WHERE p.event_id = ? AND p.deleted = 0 ORDER BY p.taken_at DESC LIMIT 8`).bind(event.id).all(),
-    db.prepare(`SELECT name, note FROM guests WHERE event_id = ? AND note IS NOT NULL ORDER BY rowid`).bind(event.id).all()
+    db.prepare(`SELECT name, note, note_ink AS ink FROM guests WHERE event_id = ? AND (note IS NOT NULL OR note_ink IS NOT NULL) ORDER BY rowid`).bind(event.id).all()
   ]);
-  return json({ event: publicEvent(event, ctx.env), stats, recent: recent.results, notes: notes.results });
+  return json({ event: publicEvent(event, ctx.env), stats, recent: recent.results, notes: notes.results.map(n => ({ ...n, ink: readInk(n.ink) })) });
 }
 
 export async function onRequestPut(ctx) {

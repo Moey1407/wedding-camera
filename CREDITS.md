@@ -11,3 +11,8 @@
 - Card scan check: zxing-wasm (MIT) built on ZXing-C++ (Apache-2.0). public/vendor/zxing_reader.wasm, public/js/scan.js
 - 3D canister: three.js, MIT. public/js/canister.js
 - Type pairings: Cormorant, Instrument Serif, Instrument Sans (SIL Open Font License 1.1).
+
+## Real film and handwriting
+
+- **The film** on the welcome page, camera, roll and inside the tin (`public/film/*.webp`) is cut from *Filmstrip.jpg*, a scan of a real 35mm negative by **Nrbelex**, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Filmstrip.jpg), **CC BY-SA 2.5**. Changed here: cut into parts, maker's text removed, sprocket holes made see-through, colour graded. The cut-outs are shared under the same licence.
+- **The handwriting font** is *Nothing You Could Do* by Kimberly Geswein, SIL Open Font License 1.1. It stands in until Mo's own pages arrive.

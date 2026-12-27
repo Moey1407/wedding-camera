@@ -13,7 +13,7 @@ export async function onRequestDelete(ctx) {
     db.prepare('DELETE FROM picks WHERE guest_id = ? OR photo_id IN (SELECT id FROM photos WHERE guest_id = ?)').bind(guest.id, guest.id),
     db.prepare('DELETE FROM circles WHERE guest_id = ? OR photo_id IN (SELECT id FROM photos WHERE guest_id = ?)').bind(guest.id, guest.id),
     db.prepare('UPDATE photos SET deleted = 1, r2_key = \'\', live_key = NULL WHERE guest_id = ?').bind(guest.id),
-    db.prepare('UPDATE guests SET note = NULL, name = NULL WHERE id = ?').bind(guest.id)
+    db.prepare('UPDATE guests SET note = NULL, note_ink = NULL, ticket = NULL, name = NULL WHERE id = ?').bind(guest.id)
   ]);
   return json({ ok: true, deleted: results.length });
 }

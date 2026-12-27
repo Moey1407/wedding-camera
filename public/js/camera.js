@@ -28,6 +28,7 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
   const review = h('div', { class: 'review', 'aria-hidden': 'true' });
   const gate = h('div', { class: 'gate' }, video, cap, review, blink);
   const film = h('div', { class: 'film still' }, h('div', { class: 'holes t' }), h('div', { class: 'holes b' }), track, gate);
+  const shots = new Map();   // frame number -> the photo on it, so the film that winds past is really this roll
   const now = h('span', {}, String(left)), next = h('span', {}, String(left - 1));
   const drum = h('div', {}, now, next);
   const shutter = h('button', { class: 'shutter', type: 'button', 'aria-label': 'Take a photo' }, h('i'));
@@ -54,19 +55,28 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
   mount(view, { tone: 'dark' });
   if (canLive) view.classList.add('capped');
 
-  // the film: one frame per exposure, one gate-width apart, with the edge numbers printed on it
+  // The film is a scan of real 35mm negative. Portrait frames sit on it the way a half-frame camera shoots them:
+  // one every four sprocket holes. All sizes come from the scan, as fractions of that distance (the pitch).
   let pitch = 0;
+  const resized = new ResizeObserver(() => { if (!view.isConnected) return resized.disconnect(); if (film.clientWidth) { film.classList.add('still'); layout(); } });   // the film always fits its window exactly
   function layout() {
-    const w = film.clientWidth, gw = w - 36;
-    pitch = gw + 16;
-    track.replaceChildren(...Array.from({ length: event.frames + 1 }, (_, i) => {
-      const x = 18 + i * pitch, n = i + 1;
-      return [h('div', { class: 'frame', style: `left:${x}px;width:${gw}px` }),
-        h('span', { class: 'edge', style: `left:${x + 2}px` }, `${n} ▸ ${n}A`),
-        h('span', { class: 'edge', style: `left:${x + gw - 58}px` }, `${event.monogram} 400`)];
-    }).flat());
+    const w = film.clientWidth, hgt = film.clientHeight;
+    pitch = Math.min(hgt / 1.764, (w - 28) / 0.9665);
+    film.style.setProperty('--P', `${pitch}px`);
+    const gx = (w - pitch * 0.9665) / 2;
+    film.style.setProperty('--gx', `${gx}px`);
+    track.replaceChildren(...Array.from({ length: event.frames + 3 }, (_, k) => {
+      const n = k, x = gx + (k - 1) * pitch, shot = shots.get(n);
+      return [h('div', { class: `frame f${k % 3}`, 'data-n': n, style: `left:${x}px` }, shot ? h('div', { class: 'neg-shot', style: `background-image:url("${shot}")` }) : null),
+        n > 0 ? h('span', { class: 'edge', style: `left:${x}px` }, `${n}  ${event.monogram} 400`) : null];
+    }).flat().filter(Boolean));
     place();
     requestAnimationFrame(() => film.classList.remove('still'));
+  }
+  // a photo goes onto its piece of film as a negative
+  function expose(n, url) {
+    shots.set(n, url);
+    track.querySelector(`[data-n="${n}"]`)?.replaceChildren(h('div', { class: 'neg-shot', style: `background-image:url("${url}")` }));
   }
   function place() { film.style.setProperty('--x', `${-(frame - 1) * pitch}px`); }
 
@@ -150,7 +160,9 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
   function spend(blob) {
     if (!blob || left <= 0) return null;
     const cid = queue.add(blob);
-    last.style.backgroundImage = `url(${URL.createObjectURL(blob)})`;
+    const url = URL.createObjectURL(blob);
+    last.style.backgroundImage = `url(${url})`;
+    expose(frame, url);
     last.classList.remove('empty');
     rollCounter(left, left - 1);
     left -= 1; frame += 1;
@@ -233,11 +245,11 @@ export function cameraView({ event, left, liveLeft = 5, negative = true, onDone,
     if (!view.isConnected) { stop(); return document.removeEventListener('visibilitychange', vis); }
     if (document.hidden) stop(); else if (mode === 'live') start();
   });
-  addEventListener('resize', () => view.isConnected && layout());
+  resized.observe(film);
   if (left <= 0) shutter.disabled = true;
   layout();
   // show the newest frame already on the server in the little window
-  if (left < event.frames) api.reel().then(r => { const f = r.frames.at(-1); if (f && !last.style.backgroundImage) last.style.backgroundImage = `url(${api.photoUrl(f.id, true)})`; }).catch(() => {});
+  if (left < event.frames) api.reel().then(r => { const f = r.frames.at(-1); if (f && !shots.has(f.frame)) expose(f.frame, api.photoUrl(f.id, true)); if (f && !last.style.backgroundImage) last.style.backgroundImage = `url(${api.photoUrl(f.id, true)})`; }).catch(() => {});
   // if the camera was allowed before, open the lens straight away; if it was refused, the very first tap
   // opens the phone's own camera (no second tap needed)
   if (rememberedNative()) view.classList.remove('capped');

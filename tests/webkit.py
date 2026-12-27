@@ -58,7 +58,9 @@ def native():
     for n in 'abcd': time.sleep(2.2); shot('06-ending-' + n)
     return js("return document.querySelector('h1')?.textContent")
 step('27th by phone camera, ending', native)
-def seal(): text('Leave it blank'); time.sleep(3); shot('07-sealed'); return js("return {tin:!!document.querySelector('.canister canvas'),sending:document.querySelector('.sending').textContent,h1:document.querySelector('h1').textContent}")
+def seal():
+  js("const p=document.querySelector('.ink-pad'),b=p.getBoundingClientRect();p.setPointerCapture=()=>{};const f=(n,x,y)=>p.dispatchEvent(new PointerEvent(n,{clientX:b.left+x*b.width,clientY:b.top+y*b.height,pointerId:1,bubbles:true}));f('pointerdown',.2,.5);for(let i=1;i<30;i++)f('pointermove',.2+i*.02,.5+Math.sin(i/2)*.15);f('pointerup',.8,.5)")
+  shot('06b-written'); text('Seal the roll'); time.sleep(3); shot('07-sealed'); return js("return {tin:!!document.querySelector('.canister canvas'),sending:document.querySelector('.sending').textContent,h1:document.querySelector('h1').textContent}")
 step('sealed', seal)
 def remind():
     r = d.execute_async_script("const done=arguments[0];fetch('/api/e/naadira-muhammed/reminder').then(async r=>done([r.headers.get('content-type'),await r.text()]))")

@@ -132,25 +132,32 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
   const filmEnd = new MeshStandardMaterial({ map: endTex, roughness: 0.5 });
   roll.add(new Mesh(new CylinderGeometry(0.84, 0.84, 1.7, 64), [filmSide, filmEnd, filmEnd]));
   const core = new Mesh(new CylinderGeometry(0.26, 0.26, 2.6, 40), dark); core.position.y = 0.2; roll.add(core);   // the spool pokes up through the lid
+  // The tail is the scan of real 35mm negative, with this guest's own frames on it, lying along the film as they do in life.
   const strip = document.createElement('canvas');
-  strip.width = 300; strip.height = 1400;
-  const s = strip.getContext('2d');
-  s.fillStyle = '#6b3a17'; s.fillRect(0, 0, 300, 1400);   // the orange-brown base of colour negative film
-  s.fillStyle = 'rgba(20,10,4,.85)';
-  for (let y = 8; y < 1400; y += 34) { s.fillRect(12, y, 24, 18); s.fillRect(264, y, 24, 18); }
-  const stripTex = new CanvasTexture(strip); stripTex.colorSpace = SRGBColorSpace;
-  Promise.all(frames.slice(-4).map(src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; }))).then(ims => {
-    ims.forEach((im, i) => {
-      if (!im) return;
-      const y = 40 + i * 340, fw = 210, fh = 310, sc = Math.max(fw / im.width, fh / im.height);
-      s.save(); s.filter = 'invert(1) sepia(.9) saturate(1.7) hue-rotate(-12deg) brightness(.92)';
-      s.drawImage(im, (im.width - fw / sc) / 2, (im.height - fh / sc) / 2, fw / sc, fh / sc, 45, y, fw, fh);
-      s.restore();
-    });
+  strip.width = 307; strip.height = 1400;
+  const s = strip.getContext('2d'), stripTex = new CanvasTexture(strip); stripTex.colorSpace = SRGBColorSpace; stripTex.anisotropy = 4;
+  const picture = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+  const PITCH = 174, EDGE = 41, TALL = 225, LONG = 168;   // the scan's own proportions at this size
+  Promise.all([picture('/film/film-top.webp'), picture('/film/film-bottom.webp'), picture('/film/film-frame-1.webp'), ...frames.slice(-8).map(picture)]).then(([top, bottom, bare, ...shots]) => {
+    s.setTransform(0, 1, -1, 0, 307, 0);   // draw along the film
+    s.fillStyle = '#B87A4A'; s.fillRect(0, EDGE, 1400, TALL);
+    for (let x = 0; x < 1400; x += PITCH * 7) { if (top) s.drawImage(top, x, 0, PITCH * 7, EDGE + 1); if (bottom) s.drawImage(bottom, x, EDGE + TALL - 1, PITCH * 7, EDGE); }
+    for (let i = 0; i < 8; i++) {
+      const im = shots[shots.length - 1 - i] || bare, x = 6 + i * PITCH;
+      if (!im) continue;
+      const sc = Math.max(LONG / im.width, TALL / im.height);
+      s.drawImage(im, (im.width - LONG / sc) / 2, (im.height - TALL / sc) / 2, LONG / sc, TALL / sc, x, EDGE, LONG, TALL);
+      if (im === bare) continue;
+      // a negative by hand: inverted, then seen through the orange film base (canvas filters don't exist on iPhones)
+      s.globalCompositeOperation = 'difference'; s.fillStyle = '#fff'; s.fillRect(x, EDGE, LONG, TALL);
+      s.globalCompositeOperation = 'saturation'; s.fillStyle = 'rgba(128,128,128,.55)'; s.fillRect(x, EDGE, LONG, TALL);
+      s.globalCompositeOperation = 'multiply'; s.fillStyle = '#D69A68'; s.fillRect(x, EDGE, LONG, TALL);
+      s.globalCompositeOperation = 'source-over';
+    }
     stripTex.needsUpdate = true;
   });
   const tailGeo = new PlaneGeometry(0.62, 2.9); tailGeo.translate(0, -1.45, 0);   // hangs from its top edge
-  const tail = new Mesh(tailGeo, new MeshStandardMaterial({ map: stripTex, roughness: 0.3, side: DoubleSide }));
+  const tail = new Mesh(tailGeo, new MeshStandardMaterial({ map: stripTex, roughness: 0.3, side: DoubleSide, alphaTest: 0.5 }));
   tail.position.set(0.15, 0.55, 0.86);
   roll.add(tail);
   roll.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -187,7 +194,10 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
     camera.position.set(0, 2.9 - settle * 1.4, 11.8 - settle * 4.4);
     camera.lookAt(0, 1.15 - settle * 1.3, 0);
   }
-  const stop = () => { cancelAnimationFrame(raf); pmrem.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); };
+  // the picture follows its box (the ending makes room for the note)
+  const fit = new ResizeObserver(() => { const nw = host.clientWidth, nh = host.clientHeight; if (!nw || !nh) return; renderer.setSize(nw, nh); camera.aspect = nw / nh; camera.updateProjectionMatrix(); });
+  fit.observe(host);
+  const stop = () => { fit.disconnect(); cancelAnimationFrame(raf); pmrem.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); };
 
   // standing still it sways a little; drag it and it spins, slows down, and comes back round to the names
   function idle() {

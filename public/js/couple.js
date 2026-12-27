@@ -1,6 +1,7 @@
 // The couple's page, in five parts: tonight, photos, keepsakes, look and settings, plus the table card.
 // The secret key lives in the link's #fragment, which browsers never send to the server or in referrers.
 import { h, mount, clock, day, plural } from './dom.js';
+import { inkPicture } from './ink.js';
 import { showFilm, filmUrl } from './film.js';
 import { api, slug } from './api.js';
 import { qrSvg, qrPng, DOTS, SHAPES, FILLS, INKS } from './qr.js';
@@ -223,7 +224,7 @@ function shotList(event, status) {
 // The guest book: the lines guests wrote on the back of their rolls.
 function guestBook(notes = []) {
   if (!notes.length) return null;
-  return h('div', { class: 'book' }, notes.map(n => h('blockquote', {}, h('p', {}, n.note), h('cite', {}, `${n.name || 'A guest'}`))));
+  return h('div', { class: 'book' }, notes.map(n => h('blockquote', {}, n.ink ? inkPicture(n.ink, `A handwritten note from ${n.name || 'a guest'}`) : h('p', {}, n.note), h('cite', {}, `${n.name || 'A guest'}`))));
 }
 
 load();

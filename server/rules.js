@@ -67,6 +67,19 @@ export function cleanNote(raw) {
   return note || null;
 }
 
+/** Handwriting on the back of a roll: pen strokes, each a flat list of whole numbers on a 1000 x 560 sheet. Returns the JSON to store, or null. */
+export function cleanInk(raw) {
+  if (!Array.isArray(raw) || !raw.length || raw.length > 220) return null;
+  let points = 0;
+  for (const s of raw) {
+    if (!Array.isArray(s) || s.length < 2 || s.length % 2 || (points += s.length) > 16000) return null;
+    if (!s.every((v, i) => Number.isInteger(v) && v >= 0 && v <= (i % 2 ? 560 : 1000))) return null;
+  }
+  return JSON.stringify(raw);
+}
+/** Stored handwriting, ready to send. */
+export const readInk = text => { try { return JSON.parse(text || 'null'); } catch { return null; } };
+
 /** The couple's shot list: up to 30 short prompts. */
 export function cleanShotList(raw) {
   if (!Array.isArray(raw)) return null;

@@ -3,6 +3,7 @@
 // Headlines are the guests' own words, taken from the backs of their rolls.
 import { h, mount, clock, plural } from './dom.js';
 import { api } from './api.js';
+import { inkPicture } from './ink.js';
 import { showFilm, filmVideo } from './film.js';
 
 const longDate = iso => new Date(iso).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -42,7 +43,7 @@ export async function paperView({ tabs, admin = null }) {
     strip.length ? h('section', { class: 'from-rolls' }, h('h3', {}, 'From the rolls'), h('div', { class: 'strip-row' }, strip.map(s => picture(s, 'mini', s.by || 'A guest')))) : null,
     h('section', { class: 'letters' },
       h('h2', {}, 'Letters to the couple'),
-      letters.length ? h('div', { class: 'letter-cols' }, letters.map(l => h('blockquote', {}, h('p', {}, l.note), h('cite', {}, l.name || 'A guest'))))
+      letters.length ? h('div', { class: 'letter-cols' }, letters.map(l => h('blockquote', {}, l.ink ? inkPicture(l.ink, `A handwritten letter from ${l.name || 'a guest'}`) : h('p', {}, l.note), h('cite', {}, l.name || 'A guest'))))
         : h('p', { class: 'standfirst' }, 'Guests write these on the back of their rolls.')));
 
   mount(h('div', { class: 'view paper-view' }, paper, h('div', { class: 'paper-do' }, h('button', { class: 'btn', type: 'button', onclick: () => print() }, 'Print it, or save as a PDF')), tabs));

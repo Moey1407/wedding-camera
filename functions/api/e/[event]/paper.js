@@ -1,7 +1,7 @@
 // GET /api/e/:event/paper — the morning newspaper: the most-circled frames with their photographers, the
 // notes guests wrote on their rolls, and a few numbers. Same rules as the album; hidden photos never appear.
 import { context, json, fail, publicEvent } from '../../../../server/http.js';
-import { canSeeAlbum } from '../../../../server/rules.js';
+import { canSeeAlbum, readInk } from '../../../../server/rules.js';
 
 export async function onRequestGet(ctx) {
   const { event, role, guest, error } = await context(ctx);
@@ -14,7 +14,7 @@ export async function onRequestGet(ctx) {
                 FROM photos p JOIN guests g ON g.id = p.guest_id
                 WHERE p.event_id = ? AND p.deleted = 0 AND p.hidden = 0
                 ORDER BY circles DESC, p.live_key IS NOT NULL DESC, p.taken_at ASC LIMIT 60`).bind(guest?.id || '', event.id).all(),
-    db.prepare('SELECT name, note FROM guests WHERE event_id = ? AND note IS NOT NULL ORDER BY rowid LIMIT 40').bind(event.id).all(),
+    db.prepare('SELECT name, note, note_ink AS ink FROM guests WHERE event_id = ? AND (note IS NOT NULL OR note_ink IS NOT NULL) ORDER BY rowid LIMIT 40').bind(event.id).all(),
     db.prepare(`SELECT (SELECT COUNT(*) FROM guests WHERE event_id = ?1) AS guests,
                        (SELECT COUNT(*) FROM photos WHERE event_id = ?1 AND deleted = 0) AS frames,
                        (SELECT COUNT(*) FROM circles c JOIN photos p ON p.id = c.photo_id WHERE p.event_id = ?1) + (SELECT COUNT(*) FROM picks k JOIN photos p ON p.id = k.photo_id WHERE p.event_id = ?1) AS circles`).bind(event.id).first()
@@ -29,6 +29,6 @@ export async function onRequestGet(ctx) {
   return json({
     event: publicEvent(event, ctx.env),
     stories: chosen.map(({ taker, ...s }) => ({ ...s, mine: !!s.mine, live: !!s.live })),
-    letters: letters.results, numbers
+    letters: letters.results.map(l => ({ ...l, ink: readInk(l.ink) })), numbers
   });
 }

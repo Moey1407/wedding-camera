@@ -77,7 +77,7 @@
 .stamp-chip { font: 14px/1 'Datestamp', ui-monospace, monospace; white-space: pre; letter-spacing: .05em; background: #2a2a2a; padding: 4px 6px; border-radius: 3px; }
 .book { display: grid; gap: var(--s4); }
 .book blockquote { margin: 0; padding: 0 0 var(--s4); border-bottom: 1px solid var(--line); }
-.book p { margin: 0; font: italic 21px/1.4 var(--text); }
+.book p { margin: 0; font: 21px/1.5 var(--hand); }
 .book cite { font-style: normal; font-size: 14px; color: var(--muted); }
 .photos figure.is-hidden img { opacity: .35; }
 .photos figcaption .acts { display: flex; }

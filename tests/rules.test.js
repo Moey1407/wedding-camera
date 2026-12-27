@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clipType, cleanNote, cleanShotList, cleanLook, isDeveloped, canSeeOwnRoll, canSeeAlbum, canSeePhoto, checkCircles, cleanName, looksLikeJpeg, EVENT_ID, filesOf } from '../server/rules.js';
+import { clipType, cleanNote, cleanShotList, cleanLook, isDeveloped, canSeeOwnRoll, canSeeAlbum, canSeePhoto, checkCircles, cleanName, looksLikeJpeg, EVENT_ID, filesOf, cleanInk } from '../server/rules.js';
 import { calendarEvent } from '../server/calendar.js';
 
 const ev = over => ({ develop_mode: 'later', develop_at: '2027-03-14T09:00:00+02:00', album: 'guests', own_roll: 'after', frames: 27, ...over });
@@ -81,5 +81,12 @@ describe('deleting a photo', () => {
     expect(filesOf({ r2_key: 'a.jpg', live_key: 'a.live' })).toEqual(['a.jpg', 'a.jpg.small', 'a.live']);
     expect(filesOf({ r2_key: 'a.jpg', live_key: null })).toEqual(['a.jpg', 'a.jpg.small']);
     expect(filesOf({ r2_key: '', live_key: null })).toEqual([]);
+  });
+});
+
+describe('handwriting', () => {
+  it('keeps real pen strokes and refuses anything else', () => {
+    expect(cleanInk([[1, 2, 30, 40], [500, 300]])).toBe('[[1,2,30,40],[500,300]]');
+    for (const bad of [null, [], [[1]], [[1, 2, 3]], [[1, 999]], [[1.5, 2]], [['<b>', 2]], [{ x: 1 }], [Array(20000).fill(1)]]) expect(cleanInk(bad)).toBe(null);
   });
 });

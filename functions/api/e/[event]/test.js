@@ -24,7 +24,7 @@ export async function onRequestPost(ctx) {
     ctx.env.DB.prepare('DELETE FROM circles WHERE guest_id = ?').bind(guest.id),
     ctx.env.DB.prepare('DELETE FROM picks WHERE guest_id = ?1 OR photo_id IN (SELECT id FROM photos WHERE guest_id = ?1)').bind(guest.id),
     ctx.env.DB.prepare('DELETE FROM photos WHERE guest_id = ?').bind(guest.id),
-    ctx.env.DB.prepare('UPDATE guests SET note = NULL WHERE id = ?').bind(guest.id)
+    ctx.env.DB.prepare('UPDATE guests SET note = NULL, note_ink = NULL WHERE id = ?').bind(guest.id)
   ]);
   return json({ ok: true, event: event.id });
 }
