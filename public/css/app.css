@@ -157,6 +157,8 @@ img.negative { background: #d9a36a; }
 .waiting .canister { flex: 1; max-height: 60dvh; margin-top: 0; opacity: 0; transition: opacity 700ms; }
 .waiting .canister.up { opacity: 1; }
 .waiting .tabs { margin-top: auto; }
+.remind { align-self: center; width: auto; padding: 0 var(--s5); margin-top: var(--s3); display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.sending { margin: 0; min-height: 1.5em; color: var(--night-muted); text-align: center; }
 
 /* the morning: the tin opens */
 .opening { justify-content: center; align-items: stretch; text-align: center; cursor: pointer; transition: opacity 400ms ease-in; }

@@ -14,6 +14,8 @@ const send = (method, path, body, headers = {}) =>
 export const api = {
   state: () => call(''),
   join: name => send('POST', '/join', { name }),
+  claim: ticket => send('POST', '/claim', { ticket }),
+  reminderUrl: `${base}/reminder`,
   note: note => send('PUT', '/note', { note }),
   test: action => send('POST', '/test', { action }),
   diag: info => fetch(`${base}/diag`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...info, ua: navigator.userAgent.slice(0, 160) }), keepalive: true }).catch(() => {}),

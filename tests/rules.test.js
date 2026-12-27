@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { clipType, cleanNote, cleanShotList, cleanLook, isDeveloped, canSeeOwnRoll, canSeeAlbum, canSeePhoto, checkCircles, cleanName, looksLikeJpeg, EVENT_ID, filesOf } from '../server/rules.js';
+import { calendarEvent } from '../server/calendar.js';
 
 const ev = over => ({ develop_mode: 'later', develop_at: '2027-03-14T09:00:00+02:00', album: 'guests', own_roll: 'after', frames: 27, ...over });
 const before = Date.parse('2027-03-13T22:00:00+02:00'), after = Date.parse('2027-03-14T09:00:01+02:00');
@@ -62,6 +63,16 @@ describe('live photo clips', () => {
     const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0]);
     expect(clipType(mp4)).toBe('video/mp4'); expect(clipType(qt)).toBe('video/quicktime'); expect(clipType(webm)).toBe('video/webm');
     expect(clipType(new Uint8Array([0xff, 0xd8, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).toBe(null);
+  });
+});
+
+describe('calendar reminder', () => {
+  const ics = calendarEvent({ uid: 'x', start: new Date('2027-03-14T07:00:00Z'), title: 'Ready; now', text: 'Naadira and Muhammed’s wedding, open it: https://example.com/e/naadira-muhammed/roll#t=abcdefghijklmnopqrstuv', url: 'https://example.com/#t=abc' });
+  it('starts at the develop time, escapes text, and keeps every line within 75 bytes', () => {
+    expect(ics).toContain('DTSTART:20270314T070000Z');
+    expect(ics).toContain('SUMMARY:Ready\\; now');
+    for (const line of ics.split('\r\n')) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+    expect(ics.replace(/\r\n /g, '')).toContain('roll#t=abcdefghijklmnopqrstuv');
   });
 });
 

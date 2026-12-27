@@ -25,6 +25,11 @@ export function sameHex(a, b) {
   return diff === 0;
 }
 
+/** Was the page opened over https? The test host sits behind a proxy that says so in a header. */
+export const isSecure = req => new URL(req.url).protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https';
+/** The site's own address as the guest sees it. */
+export const siteUrl = req => { const u = new URL(req.url); return `${isSecure(req) ? 'https' : 'http'}://${req.headers.get('host') || u.host}`; };
+
 export const cookieName = eventId => `g_${eventId.replace(/-/g, '_')}`;
 
 export function readCookie(request, name) {

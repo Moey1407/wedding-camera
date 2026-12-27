@@ -60,7 +60,7 @@ export function playCanister(host, { nameA, nameB, monogram, frames = [], deep =
     c.font = '600 44px system-ui, sans-serif';
     for (let x = 160; x < W; x += 560) c.fillText(`${monogram} 400  ·  27 EXP`, x, 160);
     // about a third of the way round is all you see face-on, so long names get smaller rather than wrapping out of sight
-    const fit = (font, text) => { let px = 150; do { c.font = font(px); px -= 4; } while (px > 40 && c.measureText(text).width > 600); };
+    const fit = (font, text) => { let px = 150; do { c.font = font(px); px -= 4; } while (px > 40 && c.measureText(text).width > 510); };
     fit(px => `${px}px Gloock, Georgia, serif`, nameA); c.fillText(nameA, W / 2, 380);
     fit(px => `italic ${px}px Newsreader, Georgia, serif`, `& ${nameB}`); c.fillText(`& ${nameB}`, W / 2, 530);
   });

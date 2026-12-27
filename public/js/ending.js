@@ -14,7 +14,7 @@ export async function rollEnd({ event, onDone }) {
   const view = h('section', { class: 'view ending' }, stage,
     h('div', { class: 'roll-back' },
       h('h1', { class: 'display' }, 'That’s your roll'),
-      h('label', { for: 'note' }, 'Write something on the back of it.'), note, status, seal, skip));
+      h('label', { for: 'note' }, 'Write something on the back of it.'), note, status, seal, skip, queue.sendingLine()));
   mount(view, { tone: 'dark' });
 
   seal.addEventListener('click', async () => {

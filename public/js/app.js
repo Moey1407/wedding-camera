@@ -68,7 +68,7 @@ function privacyView(state) {
   mount(h('section', { class: 'view privacy' },
     h('h1', { class: 'display' }, 'Your photos'),
     p(`This camera belongs to ${couple}’s wedding. The photos you take go to them; they decide who else sees them, and they can delete any photo.`),
-    p('What is kept: the photos you take (and short clips if you hold the shutter), the first name you typed if you typed one, the frames you circle, the note on the back of your roll, and a random code in a cookie so this phone keeps its own roll. Nothing else: no email, no phone number, no location.'),
+    p('What is kept: the photos you take (and short clips if you hold the shutter), the first name you typed if you typed one, the frames you circle, the note on the back of your roll, and a random code in a cookie so this phone keeps its own roll. If you add the reminder to your calendar, it holds a private link to your roll. Nothing else: no email, no phone number, no location.'),
     p(`Who sees them: ${couple} first. After the photos develop, other guests see them only if the couple open the album, and never the ones the couple hide.`),
     p(`How long: until ${couple} delete them. You can delete every photo you took with the button below.`),
     p(`Questions or a photo you want gone: ask ${couple}.`),
@@ -89,10 +89,13 @@ function sealedView(state) {
     setTimeout(() => clockEl.isConnected && tick(), 1000 - (Date.now() % 1000));
   };
   const stage = h('div', { class: 'canister', 'aria-hidden': 'true' });
+  const sending = queue.sendingLine();
   mount(h('section', { class: 'view sealed waiting' }, stage,
     h('h1', { class: 'display' }, state.me?.left === 0 ? 'Your roll is sealed' : 'Waiting to develop'),
     clockEl,
     h('p', { class: 'lede' }, `It develops ${day(e.developAt)}.`),
+    h('a', { class: 'btn ghost remind', href: api.reminderUrl }, 'Put it in my calendar'),
+    sending,
     tabsFor(state, '')), { tone: 'dark' });
   tick();
   tin(stage, { event: e, mode: 'rest' }).then(t => { stage.classList.add('up'); t?.idle(); });
@@ -139,5 +142,13 @@ export async function route() {
 }
 
 addEventListener('popstate', route);
+// a private link from the calendar reminder: this browser becomes the one that took the roll
+async function claimRoll() {
+  const ticket = /^#t=([\w-]+)$/.exec(location.hash)?.[1];
+  if (!ticket) return route();
+  history.replaceState(null, '', location.pathname);   // the link is used once, not left in the address bar
+  try { await api.claim(ticket); } catch (err) { if (err.status !== 409) return errorView('That link doesn’t open a roll. Scan the card from the wedding instead.'); }
+  return route();
+}
 queue.flush();
-route();
+claimRoll();
