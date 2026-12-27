@@ -309,6 +309,7 @@ body.paper-page { background: #F3EFE6; }
 .masthead h1 .and2 { font: italic 400 1.02em/1 var(--text); }
 .masthead h1 .amp { font-size: .6em; }
 .deck { margin: var(--s3) 0 0; font: italic 17px/1.3 var(--text); }
+.slot .halftone { z-index: 1; pointer-events: none; }   /* over the photo and any moving clip */
 .paper figure { margin: 0; position: relative; }
 .slot { position: relative; background: #e2dccf; overflow: hidden; }
 .slot img { width: 100%; display: block; object-fit: cover; }
@@ -342,7 +343,7 @@ body.paper-page { background: #F3EFE6; }
 @media print {
   @page { size: 11in 17in; margin: 0.5in; }
   body.paper-page { background: #fff; }
-  .paper-do, .tabs, .testpanel { display: none !important; }
+  .halftone, .paper-do, .tabs, .testpanel { display: none !important; }
   .slot video, .slot canvas { display: none; }
   .lead h2 { font-size: 58px; } .story-pic img { aspect-ratio: 1; }
   .from-rolls { break-before: page; padding-top: 0; } .mini img { aspect-ratio: 1; }

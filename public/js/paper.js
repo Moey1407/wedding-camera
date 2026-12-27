@@ -4,6 +4,7 @@
 import { h, mount, clock, plural } from './dom.js';
 import { api } from './api.js';
 import { inkPicture } from './ink.js';
+import { halftone } from './halftone.js';
 import { showFilm, filmVideo } from './film.js';
 
 const longDate = iso => new Date(iso).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -20,7 +21,7 @@ export async function paperView({ tabs, admin = null }) {
   // a photo slot: a moving clip on screen when there is one, always a still for print
   const picture = (s, cls, caption) => {
     const img = h('img', { alt: `Photo by ${by(s)}`, class: 'still' }), frame = h('div', { class: 'slot' }, img);
-    showFilm(img, () => src(s.id, cls === 'mini'), event.filmLook, { edge: cls === 'lead-pic' ? 1600 : cls === 'mini' ? undefined : 1000, lazy: false });
+    showFilm(img, () => src(s.id, cls === 'mini'), event.filmLook, { edge: cls === 'lead-pic' ? 1600 : cls === 'mini' ? undefined : 1000, lazy: false }).then(() => halftone(frame, img));
     if (s.live) liveSrc(s.id).then(u => frame.append(...[filmVideo(h('video', { src: u, autoplay: true, muted: true, loop: true, playsinline: true, class: 'moving', 'aria-hidden': 'true' }), event.filmLook)].flat()));
     return h('figure', { class: cls }, frame, h('figcaption', {}, caption));
   };

@@ -89,6 +89,7 @@ Rules from Mo (21 Dec):
 - [x] Each photo winds past on the film as a negative
 - [x] Guests write the note on the back of their roll by finger; the guest book and the newspaper show their real handwriting (typing still works)
 - [x] A real person's handwriting font on print captions, prompts and Good morning, until Mo's pages arrive
+- [x] Newspaper photos arrive as printed ink dots and open into colour as you scroll (from Mo's saved references; off for reduced motion and in print)
 - [x] Calendar reminder with a private link back to the roll
 
 ## 8. Before the wedding
